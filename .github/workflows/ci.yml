@@ -1,5 +1,5 @@
 # Scans the Git history for secrets with Betterleaks on every branch push and every pull request. Then runs bin/ci
-# (style, security audits, tests and seeds) for every pull request and every push to master, in the same ruby and
+# (style, security audits, tests with coverage, and seeds) for every pull request and every push to master, in the same ruby and
 # Postgres images as compose.yml. Both jobs run on GitHub-hosted runners, which start fresh for each job, so a fork's
 # pull request can run here too: pull_request runs get a read-only token and no secrets. Gems are cached between runs
 # with actions/cache, so only the first run (and runs after a Gemfile.lock or Ruby change) installs them.
@@ -73,3 +73,19 @@ jobs:
         env:
           BUNDLE_VOLUME: ${{ runner.temp }}/bundle
         run: script/test-in-containers bin/ci
+
+      # SimpleCov's report from bin/ci's test step: the totals on the run's summary page, the HTML as an artifact.
+      - name: Coverage summary
+        if: ${{ !cancelled() && hashFiles('coverage/.last_run.json') != '' }}
+        run: |
+          jq -r '"### Test coverage\n\n| Lines | Branches |\n| --- | --- |\n| \(.result.line)% | \(.result.branch)% |"' \
+            coverage/.last_run.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report
+        if: ${{ !cancelled() && hashFiles('coverage/index.html') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: coverage/
+          include-hidden-files: true
+          retention-days: 14
