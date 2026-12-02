@@ -1,7 +1,7 @@
 # Goldcrest
 
 The self-hosted server for Goldcrest, an open-source meeting notetaker. The desktop app
-([goldcrest-desktop](../goldcrest-desktop)) records your meetings and uploads them here. The server
+([goldcrest-desktop](https://github.com/soosc/goldcrest-desktop)) records your meetings and uploads them here. The server
 transcribes them with OpenAI, writes notes with Claude (a summary, decisions, action items and follow-ups) and keeps
 them. You run it yourself, so your recordings and notes stay on infrastructure you control.
 
@@ -78,6 +78,11 @@ script/test-in-containers bin/ci          # style, security audits, tests and se
 
 Tests never reach OpenAI or Anthropic: they swap in fakes with `Recording.transcriber=` and `Recording.summarizer=`.
 See `CLAUDE.md` for the project's conventions and `docs/code-quality.md` for its rules.
+
+## Contributing and security
+
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to send a change. To report a vulnerability, follow
+[SECURITY.md](SECURITY.md) instead of opening an issue.
 
 ## License
 
