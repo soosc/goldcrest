@@ -3,9 +3,9 @@
 # old first (cooldown), so a bad or hijacked one has time to be pulled. Security fixes ignore all of this and open as
 # soon as GitHub has an advisory (Dependabot security updates, in the repo's settings).
 #
-# Ruby isn't updated here. .ruby-version, the Dockerfile's ARG RUBY_VERSION and compose.yml's ruby image have to move
-# together, and Dependabot can only change the compose image, which the tests don't use (script/test-in-containers
-# reads .ruby-version). Bump all three by hand.
+# Ruby: .ruby-version, the Dockerfile's ARG RUBY_VERSION and compose.yml's ruby image have to move together, but
+# Dependabot can only change the compose image. Its PR for a new Ruby fails bin/ci's script/check-ruby-version until
+# the other two match: push that change to the PR's branch.
 version: 2
 
 updates:
@@ -33,10 +33,9 @@ updates:
         applies-to: version-updates
         update-types: [minor, patch]
 
-  # compose.yml's postgres image.
+  # compose.yml's ruby and postgres images. The Dockerfile's only image is ruby:$RUBY_VERSION, which Dependabot can't
+  # read, so the docker ecosystem has nothing to do.
   - package-ecosystem: docker-compose
     directory: /
     schedule: *weekly
     cooldown: *cooldown
-    ignore:
-      - dependency-name: ruby

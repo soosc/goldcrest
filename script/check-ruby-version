@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Checks that .ruby-version, the Dockerfile's ARG RUBY_VERSION and compose.yml's ruby image name the same Ruby. bin/ci
+# runs it. Dependabot can only bump the compose image (.github/dependabot.yml), so its Ruby PR fails here until the
+# other two files match it.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+ruby_version=$(tr -d '[:space:]' < .ruby-version)
+dockerfile=$(sed -nE 's/^ARG RUBY_VERSION=([^[:space:]]+).*/\1/p' Dockerfile)
+compose=$(sed -nE 's/^ +image: ruby:([^[:space:]]+).*/\1/p' compose.yml)
+
+if [[ -n $ruby_version && $ruby_version == "$dockerfile" && $ruby_version == "$compose" ]]; then
+  echo "Ruby $ruby_version in .ruby-version, Dockerfile and compose.yml"
+  exit 0
+fi
+
+newest=$(printf '%s\n' "$ruby_version" "$dockerfile" "$compose" | sed '/^$/d' | sort -V | tail -1)
+cat >&2 <<MESSAGE
+Ruby versions don't match:
+  .ruby-version                   ${ruby_version:-(missing)}
+  Dockerfile ARG RUBY_VERSION     ${dockerfile:-(missing)}
+  compose.yml ruby image          ${compose:-(missing)}
+Set all three to the same version. For a Dependabot PR that bumps compose.yml, that's $newest.
+MESSAGE
+exit 1

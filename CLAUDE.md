@@ -12,7 +12,8 @@ docker compose run --rm app bin/rails db:migrate
 
 Swap `bin/rails db:migrate` for any other command (`bin/rubocop`, `bin/rails console`).
 `docker compose up -d --wait` serves the app on http://localhost:3000, with Postgres on port 5433. The `ruby` image in
-`compose.yml` must match `.ruby-version`.
+`compose.yml` must match `.ruby-version` and the Dockerfile's `ARG RUBY_VERSION`. `bin/ci` checks all three with
+`script/check-ruby-version`. Dependabot only bumps the compose image, so on its Ruby PR, set the other two to match.
 
 Every checkout shares the one Postgres container, but each git worktree has its own development database, named after
 the worktree (`goldcrest_development_<worktree>`), so migrations stay on their branch until it merges. `docker compose up`
