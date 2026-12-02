@@ -49,14 +49,18 @@ done
 docker exec "$run_id-postgres" pg_isready -q -h 127.0.0.1 -U postgres ||
   { docker logs "$run_id-postgres" >&2; echo "Postgres didn't start" >&2; exit 1; }
 
-extra=()
+# SimpleCov's report (test/test_helper.rb), written by the run and handed back to the checkout. Emptied first, or
+# SimpleCov would merge in the last run's results.
+rm -rf coverage
+mkdir coverage
+extra=(-v "$PWD/coverage:/app/coverage")
 if [[ -n ${CODE_QUALITY_SCRIPTS:-} ]]; then
   mkdir -p tmp/quality
   extra+=(-v "$CODE_QUALITY_SCRIPTS:/code-quality:ro" -v "$PWD/tmp/quality:/app/tmp/quality")
 fi
 
-# The checkout is mounted read-only, so the container, which runs as root, can't leave root-owned files in it. tmp and
-# log are the only places a run writes. CI=true makes the test environment eager load, as in production.
+# The checkout is mounted read-only, so the container, which runs as root, can't leave root-owned files in it. tmp, log
+# and coverage are the only places a run writes. CI=true makes the test environment eager load, as in production.
 # --init, so Ctrl-C reaches the command even while gems install. In the background with wait, so a TERM sent to this
 # script runs the traps straight away, rather than after the run, and cleanup removes the container.
 docker run --rm --init --name "$run_id-app" --network "$run_id" \
@@ -74,7 +78,8 @@ docker run --rm --init --name "$run_id-app" --network "$run_id" \
     }
     status=0
     "$@" || status=$?
-    # The container runs as root, so hand the code-quality output back to the caller.
+    # The container runs as root, so hand the coverage report and code-quality output back to the caller.
+    chown -R "$HOST_IDS" /app/coverage
     if [ -d /code-quality ]; then chown -R "$HOST_IDS" /app/tmp/quality; fi
     exit "$status"' sh "$@" &
 wait $!

@@ -40,3 +40,6 @@
 # Secrets come from the environment. A self-hosted server that uses Rails credentials keeps them on that machine.
 /config/credentials.yml.enc
 /config/credentials/*.yml.enc
+
+# SimpleCov's report from the last test run.
+/coverage

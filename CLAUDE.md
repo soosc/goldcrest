@@ -30,6 +30,9 @@ script/test-in-containers                             # bin/rails test
 script/test-in-containers bin/rails test test/models  # some of them
 ```
 
+Each run writes SimpleCov's report to `coverage/index.html`. `bin/ci` also checks it against the floors in
+`test/test_helper.rb`. Add tests with new code so coverage doesn't drop, and raise the floors when it has grown.
+
 If a run is interrupted, find what it left behind with `docker ps -a --filter name=goldcrest-test-` and
 `docker network ls --filter name=goldcrest-test-`, and remove it.
 

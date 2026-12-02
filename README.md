@@ -76,6 +76,10 @@ script/test-in-containers                 # the tests
 script/test-in-containers bin/ci          # style, security audits, tests and seeds
 ```
 
+Every test run writes a SimpleCov coverage report to `coverage/index.html`. `bin/ci` fails if line or branch coverage
+falls below the floors in `test/test_helper.rb`, and CI shows the totals on the run's summary page and keeps the report
+as an artifact.
+
 Tests never reach OpenAI or Anthropic: they swap in fakes with `Recording.transcriber=` and `Recording.summarizer=`.
 See `CLAUDE.md` for the project's conventions and `docs/code-quality.md` for its rules.
 
