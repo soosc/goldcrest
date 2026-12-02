@@ -1,0 +1,14 @@
+<% content_for :title, "API tokens" %>
+
+<h1>API tokens</h1>
+<p>The desktop app uses a token to upload meetings to this server. Make one for each computer, and revoke it if you lose the computer.</p>
+
+<%# Turbo expects a redirect after a form post, but the new token is shown on this response, so it can't redirect. %>
+<%= form_with model: @api_token, class: "inline-form", data: { turbo: false } do |form| %>
+  <%= render "shared/errors", record: @api_token %>
+  <%= form.label :name, "Name" %>
+  <%= form.text_field :name, required: true, maxlength: 100, placeholder: "Work laptop" %>
+  <%= form.submit "Make token" %>
+<% end %>
+
+<%= render "api_tokens/list", api_tokens: @api_tokens %>

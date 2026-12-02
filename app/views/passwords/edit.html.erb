@@ -1,0 +1,11 @@
+<% content_for :title, "New password" %>
+
+<h1>Choose a new password</h1>
+
+<%= form_with url: password_path(params[:token]), method: :put, class: "stack" do |form| %>
+  <%= form.label :password, "New password (#{User::PASSWORD_LENGTH.min} or more characters)" %>
+  <%= form.password_field :password, required: true, autocomplete: "new-password", minlength: User::PASSWORD_LENGTH.min, maxlength: User::PASSWORD_LENGTH.max %>
+  <%= form.label :password_confirmation, "New password again" %>
+  <%= form.password_field :password_confirmation, required: true, autocomplete: "new-password", maxlength: User::PASSWORD_LENGTH.max %>
+  <%= form.submit "Save" %>
+<% end %>

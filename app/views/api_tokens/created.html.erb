@@ -1,0 +1,9 @@
+<% content_for :title, "Token made" %>
+
+<h1>Token made</h1>
+<p>Paste this into the desktop app's settings now. It won't be shown again; if you lose it, revoke it and make another.</p>
+
+<pre class="token"><%= @api_token.plaintext %></pre>
+<p class="muted">Server address: <code><%= root_url %></code></p>
+
+<p><%= link_to "Done", api_tokens_path, class: "button" %></p>

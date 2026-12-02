@@ -1,0 +1,130 @@
+# Omakase Ruby styling for Rails
+inherit_gem: { rubocop-rails-omakase: rubocop.yml }
+
+# Cops for this app's own rules go in script/quality/cops/ (not lib/, which production eager-loads without RuboCop) and
+# are required here:
+# require:
+#   - ./script/quality/cops/example_cop.rb
+
+# Omakase only enables style cops. The departments and cops below catch bugs and unsafe code instead, and enforce the
+# rules in docs/code-quality.md. .code-quality.yml gives the app's own cops their levels.
+# NewCops only reaches the departments enabled here, since omakase disables the rest.
+AllCops:
+  NewCops: enable
+
+Security:
+  Enabled: true
+
+Lint:
+  Enabled: true
+
+Rails:
+  Enabled: true
+
+Performance:
+  Enabled: true
+
+# assert_equal expected, list.map { ... } is clear enough in tests.
+Lint/AmbiguousBlockAssociation:
+  Exclude:
+    - "test/**/*"
+
+# Fakes and tool classes keep the keywords of the interface they stand in for.
+Lint/UnusedMethodArgument:
+  AllowUnusedKeywordArguments: true
+
+# Complexity only. Length limits mostly flag tests, migrations and declarative code that's fine as it is.
+Metrics/CyclomaticComplexity:
+  Enabled: true
+  Exclude: &complexity_exclude
+    - "db/migrate/*"
+    - "script/**/*"
+    - "test/**/*"
+
+Metrics/PerceivedComplexity:
+  Enabled: true
+  Exclude: *complexity_exclude
+
+Rails/FindEach:
+  Exclude:
+    - "test/**/*"
+
+# Turn this back on if the app is ever translated. Until then its text lives in views and models.
+Rails/I18nLocaleTexts:
+  Enabled: false
+
+# automatic_scope_inversing finds the inverse of a scoped has_many on its own.
+Rails/InverseOf:
+  Enabled: false
+
+Rails/Output:
+  Exclude:
+    - "db/seeds.rb"
+
+# A taste call, and the cop mostly flags tests reading a key from parsed JSON or HTML nodes.
+Rails/Pluck:
+  Enabled: false
+
+# Off by default, unlike Rails/ReversibleMigration, which only looks inside change.
+Rails/ReversibleMigrationMethodDefinition:
+  Enabled: true
+
+# These receivers have a create method that isn't Active Record's.
+Rails/SaveBang:
+  Enabled: true
+  AllowedReceivers:
+    - ActionDispatch::TestRequest
+    - ActiveRecord::Tasks::DatabaseTasks
+
+# docs/code-quality.md asks for a comment on these, so a deliberate use gets an inline disable and a comment saying why.
+# delete_all isn't in the cop's own list. touch only updates timestamps. Tests use these to set up states that validations
+# refuse.
+Rails/SkipsModelValidations:
+  inherit_mode:
+    merge:
+      - ForbiddenMethods
+  ForbiddenMethods:
+    - delete_all
+  AllowedMethods:
+    - touch
+  Exclude:
+    - "test/**/*"
+
+# params.expect raises when a parameter is missing, which optional filters like params[:status] must not do, and an API
+# may use permit on purpose.
+Rails/StrongParametersExpect:
+  Enabled: false
+
+# A taste call: where(...).exists? reads as well as exists?(...).
+Rails/WhereExists:
+  Enabled: false
+
+Style/CaseEquality:
+  Enabled: true
+
+Style/ClassVars:
+  Enabled: true
+
+Style/EvalWithLocation:
+  Enabled: true
+
+Style/GlobalVars:
+  Enabled: true
+
+Style/MutableConstant:
+  Enabled: true
+
+Style/NestedTernaryOperator:
+  Enabled: true
+
+Style/OptionalBooleanParameter:
+  Enabled: true
+
+Style/RescueModifier:
+  Enabled: true
+
+Style/RescueStandardError:
+  Enabled: true
+
+Style/ReturnNilInPredicateMethodDefinition:
+  Enabled: true

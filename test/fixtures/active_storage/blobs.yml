@@ -1,0 +1,1 @@
+broken_meeting_audio: <%= ActiveStorage::FixtureSet.blob filename: "meeting.wav", content_type: "audio/wav", service_name: "test" %>

@@ -1,0 +1,20 @@
+<% content_for :title, "Upload a recording" %>
+
+<h1>Upload a recording</h1>
+<p>
+  The desktop app uploads meetings for you. To add one by hand, upload 16-bit mono WAV: your microphone, the meeting's
+  audio, or both.
+</p>
+
+<%= form_with model: @recording, class: "stack" do |form| %>
+  <%= render "shared/errors", record: @recording %>
+  <%= form.label :title %>
+  <%= form.text_field :title, value: (@recording.title unless @recording.title == Recording::DEFAULT_TITLE), maxlength: Recording::TITLE_LENGTH, placeholder: "Claude names it if you leave this blank" %>
+  <%= form.label :microphone_audio, "Your microphone (WAV)" %>
+  <%= form.file_field :microphone_audio, accept: ".wav,audio/wav" %>
+  <%= form.label :meeting_audio, "Meeting audio (WAV)" %>
+  <%= form.file_field :meeting_audio, accept: ".wav,audio/wav" %>
+  <%= form.label :notes, "Your notes (optional)" %>
+  <%= form.text_area :notes, rows: 6, maxlength: Recording::NOTES_LENGTH %>
+  <%= form.submit "Upload" %>
+<% end %>

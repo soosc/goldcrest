@@ -1,0 +1,8 @@
+# Levels for this app's own cops in script/quality/cops/, on top of the defaults in docs/code-quality.md's table.
+# Give each a level here, by department or by cop:
+#
+# rubocop:
+#   departments:
+#     MyApp: blocker
+#   cops:
+#     Rails/SkipsModelValidations: low

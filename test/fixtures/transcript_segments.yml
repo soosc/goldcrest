@@ -1,0 +1,20 @@
+standup_opening:
+  recording: standup
+  speaker: You
+  starts_at_ms: 0
+  ends_at_ms: 12000
+  text: Let's ship the upload endpoint this week.
+
+standup_reply:
+  recording: standup
+  speaker: Others
+  starts_at_ms: 12000
+  ends_at_ms: 20000
+  text: Agreed, I'll write the desktop client by Friday.
+
+other_users_secret:
+  recording: other_users
+  speaker: You
+  starts_at_ms: 0
+  ends_at_ms: 5000
+  text: Two's confidential words.

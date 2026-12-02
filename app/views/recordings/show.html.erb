@@ -1,0 +1,70 @@
+<% content_for :title, @recording.title %>
+<% if @recording.processing? %>
+  <% content_for :head do %>
+    <meta http-equiv="refresh" content="10">
+  <% end %>
+<% end %>
+
+<div class="page-heading">
+  <div>
+    <h1><%= @recording.title %></h1>
+    <p class="muted"><%= l @recording.held_at, format: :long %> · <%= render "recordings/status", recording: @recording %></p>
+  </div>
+  <%= button_to "Delete", @recording, method: :delete, class: "button danger", form: { data: { turbo_confirm: "Delete this meeting and its recording?" } } %>
+</div>
+
+<% case @recording.status %>
+<% when "failed" %>
+  <div class="flash alert">
+    <p><%= @recording.failure_message.presence || "Processing failed." %></p>
+    <%= button_to "Try again", recording_processing_path(@recording) %>
+  </div>
+<% when "ready" %>
+  <section>
+    <h2>Summary</h2>
+    <%= simple_format @recording.summary %>
+  </section>
+
+  <% if @recording.action_items.any? %>
+    <section>
+      <h2>Action items</h2>
+      <ul class="action-items">
+        <% @recording.action_items.each do |item| %>
+          <li>
+            <%= item.description %>
+            <span class="muted"><%= action_item_details(item) %></span>
+          </li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+
+  <% { "Decisions" => @recording.decisions, "Follow-ups" => @recording.follow_ups }.each do |heading, items| %>
+    <% next if items.empty? %>
+    <section>
+      <h2><%= heading %></h2>
+      <ul>
+        <% items.each do |item| %>
+          <li><%= item %></li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+<% else %>
+  <p class="empty">Transcribing and writing notes. This page updates itself.</p>
+<% end %>
+
+<% if @recording.transcript_segments.any? %>
+  <section>
+    <h2>Transcript</h2>
+    <ol class="transcript">
+      <% @recording.transcript_segments.each do |segment| %>
+        <li>
+          <span class="timestamp"><%= TranscriptSegment.timestamp(segment.starts_at_ms) %></span>
+          <strong><%= segment.speaker %></strong>
+          <%= segment.text %>
+        </li>
+      <% end %>
+    </ol>
+  </section>
+<% end %>

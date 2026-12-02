@@ -1,0 +1,17 @@
+<% if api_tokens.any? %>
+  <table class="tokens">
+    <thead>
+      <tr><th>Name</th><th>Made</th><th>Last used</th><th></th></tr>
+    </thead>
+    <tbody>
+      <% api_tokens.each do |api_token| %>
+        <tr>
+          <td><%= api_token.name %></td>
+          <td><%= l api_token.created_at.to_date, format: :long %></td>
+          <td><%= api_token.last_used_at ? "#{time_ago_in_words(api_token.last_used_at)} ago" : "Never" %></td>
+          <td><%= button_to "Revoke", api_token, method: :delete, class: "link-button danger", form: { data: { turbo_confirm: "Revoke #{api_token.name}?" } } %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% end %>

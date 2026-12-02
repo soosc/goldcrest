@@ -1,0 +1,55 @@
+# Local development. Ruby and Postgres only run here, never on the host.
+#   docker compose up                          # app on http://localhost:3000
+#   docker compose run --rm app bin/rails db:migrate # or any other command
+# Tests don't use this Postgres: script/test-in-containers starts one for each run.
+name: goldcrest
+services:
+  app:
+    image: ruby:4.0.10 # keep in step with .ruby-version
+    working_dir: /app
+    volumes:
+      - .:/app
+      - bundle:/usr/local/bundle
+    environment:
+      DB_HOST: postgres
+      # Tests have their own Postgres (script/test-in-containers), so db:prepare doesn't make test databases here.
+      SKIP_TEST_DATABASE: "true"
+      # Set these in your shell or a .env file (git ignores it) to transcribe and summarize recordings locally.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    # Each app on this machine has its own ports, picked when it was made, so several can run at once.
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["sh", "-c", "bundle check >/dev/null 2>&1 || bundle install --quiet; exec \"$$@\"", "--"]
+    command: ["sh", "-c", "rm -f tmp/pids/server.pid && bin/rails db:prepare && exec bin/rails server -b 0.0.0.0"]
+    # So `docker compose up --wait` returns once the app answers, not when the container starts. The first start
+    # installs every gem, hence the long grace period.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:3000/up"]
+      interval: 2s
+      timeout: 5s
+      retries: 5
+      start_period: 10m
+      start_interval: 1s
+
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  bundle:
+  postgres_data:

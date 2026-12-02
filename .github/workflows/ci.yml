@@ -1,0 +1,75 @@
+# Scans the Git history for secrets with Betterleaks on every branch push and every pull request. Then runs bin/ci
+# (style, security audits, tests and seeds) for every pull request and every push to master, in the same ruby and
+# Postgres images as compose.yml. Both jobs run on GitHub-hosted runners, which start fresh for each job, so a fork's
+# pull request can run here too: pull_request runs get a read-only token and no secrets. Gems are cached between runs
+# with actions/cache, so only the first run (and runs after a Gemfile.lock or Ruby change) installs them.
+# bin/ci waits for the scan to pass. A deploy workflow can call this first with workflow_call.
+name: CI
+
+on:
+  pull_request:
+  # Every branch, so one without a pull request is scanned too. Only master's pushes go on to bin/ci.
+  push:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Replaces a pull request's older run. Never a push's: every commit on master gets checked.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  secrets:
+    name: Betterleaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # Every fetched branch and tag, including merge patches and secrets deleted in later commits. The scanner gets no
+      # network, no credentials and a read-only checkout, and findings are fully redacted. .betterleaks.toml lists the
+      # exceptions; review a new one as carefully as a finding.
+      - name: Scan Git history
+        run: |
+          git for-each-ref --format='Scanning %(refname)'
+          docker run --rm --network none -v "$PWD:/repo:ro" -w /repo \
+            ghcr.io/betterleaks/betterleaks:v1.10.1@sha256:f345c1ac502abc51ec334c3d815ad18a79fb1509555fc4496b2cb88e760681b3 \
+            git /repo --config /repo/.betterleaks.toml --log-opts="--all --full-history -m" \
+            --redact=100 --verbose --no-color --no-banner --validation=false
+
+  ci:
+    needs: secrets
+    # A called workflow sees its caller's event, so a deploy's runs arrive here as push or workflow_dispatch.
+    # Pushes to other branches than master only scan secrets.
+    if: github.event_name != 'push' || github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A Gemfile.lock change restores the last cache for the same Ruby, so bundle install only adds what's new.
+      - name: Cache gems
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bundle
+          key: gems-${{ runner.os }}-${{ hashFiles('.ruby-version') }}-${{ hashFiles('Gemfile.lock') }}
+          restore-keys: gems-${{ runner.os }}-${{ hashFiles('.ruby-version') }}-
+
+      # Its own Postgres, removed afterwards (script/test-in-containers). An absolute BUNDLE_VOLUME is bind-mounted as
+      # the gem directory, so the cache step above can save it.
+      - name: bin/ci
+        env:
+          BUNDLE_VOLUME: ${{ runner.temp }}/bundle
+        run: script/test-in-containers bin/ci

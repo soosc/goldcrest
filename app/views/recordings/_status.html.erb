@@ -1,0 +1,2 @@
+<% labels = { "uploaded" => "Waiting", "transcribing" => "Transcribing", "summarizing" => "Writing notes", "ready" => "Ready", "failed" => "Failed" } %>
+<%= tag.span labels.fetch(recording.status), class: [ "status", "status-#{recording.status}" ] %>

@@ -1,0 +1,23 @@
+<% content_for :title, "Meetings" %>
+
+<div class="page-heading">
+  <h1>Meetings</h1>
+  <%= link_to "Upload a recording", new_recording_path, class: "button" %>
+</div>
+
+<% if @recordings.any? %>
+  <ul class="recordings">
+    <% @recordings.each do |recording| %>
+      <li>
+        <%= link_to recording.title, recording %>
+        <span class="muted"><%= l recording.held_at, format: :long %></span>
+        <%= render "recordings/status", recording: %>
+      </li>
+    <% end %>
+  </ul>
+<% else %>
+  <p class="empty">
+    No meetings yet. Record one with the desktop app, which needs an <%= link_to "API token", api_tokens_path %>, or
+    <%= link_to "upload a WAV file", new_recording_path %>.
+  </p>
+<% end %>

@@ -1,0 +1,26 @@
+standup:
+  user: one
+  title: Weekly standup
+  started_at: 2026-11-30 09:00:00
+  status: ready
+  summary: The team agreed to ship the upload endpoint this week.
+  decisions: ["Ship the upload endpoint this week"]
+  follow_ups: ["Who reviews the desktop client?"]
+  processed_at: 2026-11-30 09:40:00
+
+pending:
+  user: one
+  title: Untitled meeting
+  status: transcribing
+
+broken:
+  user: one
+  title: Planning
+  status: failed
+  failure_message: Set OPENAI_API_KEY on the server so it can transcribe recordings.
+
+other_users:
+  user: two
+  title: Two's private interview
+  status: ready
+  summary: A confidential summary that user one must never see.

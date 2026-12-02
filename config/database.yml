@@ -1,0 +1,70 @@
+# PostgreSQL in every environment. Development talks to the Postgres container from compose.yml, and tests to the
+# throwaway one script/test-in-containers starts for each run.
+default: &default
+  adapter: postgresql
+  encoding: unicode
+  # For details on connection pooling, see Rails configuration guide
+  # https://guides.rubyonrails.org/configuring.html#database-pooling
+  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  host: <%= ENV.fetch("DB_HOST") { "127.0.0.1" } %>
+  port: <%= ENV.fetch("DB_PORT") { 5432 } %>
+
+# A git worktree gets its own development database on the shared Postgres (see lib/worktree_database.rb). Its test
+# database carries the same suffix, but lives only for a run.
+<% require Rails.root.join("lib/worktree_database").to_s %>
+local: &local
+  <<: *default
+  username: <%= ENV.fetch("DB_USER") { "postgres" } %>
+  password: <%= ENV.fetch("DB_PASSWORD") { "postgres" } %>
+
+development:
+  <<: *local
+  database: goldcrest_development<%= WorktreeDatabase.suffix(Rails.root) %>
+
+# Warning: The database defined as "test" will be erased and
+# re-generated from your development database when you run "rake".
+# Do not set this db to the same as development or production.
+test:
+  <<: *local
+  database: goldcrest_test<%= WorktreeDatabase.suffix(Rails.root) %>
+
+# Provide the password, or a full connection URL as DATABASE_URL, as an environment variable when the app boots. See
+# https://guides.rubyonrails.org/configuring.html#configuring-a-database
+production:
+  primary: &primary_production
+    <<: *default
+    database: goldcrest_production
+    username: goldcrest
+    password: <%= ENV["GOLDCREST_DATABASE_PASSWORD"] %>
+  cache:
+    <<: *primary_production
+    database: goldcrest_production_cache
+    migrations_paths: db/cache_migrate
+  queue:
+    <<: *primary_production
+    database: goldcrest_production_queue
+    migrations_paths: db/queue_migrate
+  cable:
+    <<: *primary_production
+    database: goldcrest_production_cable
+    migrations_paths: db/cable_migrate
+
+# Like production, on databases of its own. Set the password the same way.
+staging:
+  primary: &primary_staging
+    <<: *default
+    database: goldcrest_staging
+    username: goldcrest
+    password: <%= ENV["GOLDCREST_DATABASE_PASSWORD"] %>
+  cache:
+    <<: *primary_staging
+    database: goldcrest_staging_cache
+    migrations_paths: db/cache_migrate
+  queue:
+    <<: *primary_staging
+    database: goldcrest_staging_queue
+    migrations_paths: db/queue_migrate
+  cable:
+    <<: *primary_staging
+    database: goldcrest_staging_cable
+    migrations_paths: db/cable_migrate

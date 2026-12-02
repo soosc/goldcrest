@@ -1,0 +1,27 @@
+# Betterleaks config for .github/workflows/ci.yml, which scans the whole Git history on every push. It extends the
+# image's default rules. Scope each exception by rule, path, exact value and, for a value only in old commits, commit, and
+# review it as carefully as a finding: a broad one hides real secrets.
+title = "goldcrest secret scanning"
+
+[extend]
+useDefault = true
+
+# The throwaway Postgres that compose.yml and script/test-in-containers start uses postgres as its password. Neither is
+# reachable from outside the host, and production's password comes from GOLDCREST_DATABASE_PASSWORD.
+[[allowlists]]
+description = "Development and test Postgres password"
+targetRules = ["generic-password"]
+condition = "AND"
+paths = ['''^(compose\.yml|script/test-in-containers)$''']
+regexTarget = "secret"
+regexes = ['''^postgres$''']
+
+# Passwords that the sign-in, setup and password-reset tests type into forms. They only ever exist in the test database,
+# which script/test-in-containers throws away after each run.
+[[allowlists]]
+description = "Test passwords in the auth tests"
+targetRules = ["generic-password"]
+condition = "AND"
+paths = ['''^test/(controllers/(passwords|sessions|setups)_controller_test|models/user_test)\.rb$''']
+regexTarget = "secret"
+regexes = ['''^(a (new )?long password|short|password|wrong)$''']

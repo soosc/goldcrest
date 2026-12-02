@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Runs the tests in throwaway containers: a Postgres and a ruby container, on a network of their own, both named for
+# this run and removed when it ends, pass or fail. Nothing touches compose.yml's shared Postgres or another checkout's
+# databases. CI runs bin/ci through this too.
+#
+#   script/test-in-containers                                   # bin/rails test
+#   script/test-in-containers bin/rails test test/models        # any other command
+#   script/test-in-containers bin/ci                            # style, audits, tests and seeds, as CI does
+#
+# The images come from compose.yml and .ruby-version, so the run uses the versions developers do. Gems are cached in a
+# Docker volume ($BUNDLE_VOLUME), so only the first run, and runs after a Gemfile.lock change, install them. An absolute
+# path in $BUNDLE_VOLUME is bind-mounted instead, which is how CI caches the gems with actions/cache.
+#
+# For an outside code-quality check, set CODE_QUALITY_SCRIPTS to its scripts folder. It's mounted read-only at
+# /code-quality, and tmp/quality is mounted writable so the check's output reaches the checkout.
+set -euo pipefail
+# Resolved before the cd below, so a relative path means the caller's folder and Docker doesn't take it for a volume.
+if [[ -n ${CODE_QUALITY_SCRIPTS:-} ]]; then
+  CODE_QUALITY_SCRIPTS=$(cd "$CODE_QUALITY_SCRIPTS" && pwd) || { echo "CODE_QUALITY_SCRIPTS isn't a folder" >&2; exit 1; }
+fi
+cd "$(dirname "$0")/.."
+
+run_id=${TEST_RUN_ID:-goldcrest-test-$(date +%s)-$RANDOM}
+bundle_volume=${BUNDLE_VOLUME:-goldcrest-test-bundle}
+(( $# )) || set -- bin/rails test
+
+cleanup() {
+  docker rm -f "$run_id-app" "$run_id-postgres" >/dev/null 2>&1 || true
+  docker network rm "$run_id" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# Read before starting anything, so a missing image stops the run here.
+postgres_image=$(sed -nE 's|^ +image: (postgres:[^ ]+).*|\1|p' compose.yml)
+[[ -n $postgres_image ]] || { echo "No postgres image in compose.yml" >&2; exit 1; }
+
+docker network create "$run_id" >/dev/null
+
+# In memory, since nothing outlives the run.
+docker run -d --name "$run_id-postgres" --network "$run_id" --network-alias postgres \
+  -e POSTGRES_PASSWORD=postgres --tmpfs /var/lib/postgresql "$postgres_image" >/dev/null
+# Over TCP: the image's first-boot server only listens on a socket, then restarts.
+for _ in $(seq 30); do
+  docker exec "$run_id-postgres" pg_isready -q -h 127.0.0.1 -U postgres && break
+  sleep 1
+done
+docker exec "$run_id-postgres" pg_isready -q -h 127.0.0.1 -U postgres ||
+  { docker logs "$run_id-postgres" >&2; echo "Postgres didn't start" >&2; exit 1; }
+
+extra=()
+if [[ -n ${CODE_QUALITY_SCRIPTS:-} ]]; then
+  mkdir -p tmp/quality
+  extra+=(-v "$CODE_QUALITY_SCRIPTS:/code-quality:ro" -v "$PWD/tmp/quality:/app/tmp/quality")
+fi
+
+# The checkout is mounted read-only, so the container, which runs as root, can't leave root-owned files in it. tmp and
+# log are the only places a run writes. CI=true makes the test environment eager load, as in production.
+# --init, so Ctrl-C reaches the command even while gems install. In the background with wait, so a TERM sent to this
+# script runs the traps straight away, rather than after the run, and cleanup removes the container.
+docker run --rm --init --name "$run_id-app" --network "$run_id" \
+  -v "$PWD:/app:ro" -w /app --tmpfs /app/tmp --tmpfs /app/log \
+  -v "$bundle_volume:/usr/local/bundle" \
+  -e BUNDLE_FROZEN=true -e CI=true -e DB_HOST=postgres -e HOST_IDS="$(id -u):$(id -g)" \
+  ${extra[@]+"${extra[@]}"} \
+  "ruby:$(cat .ruby-version)" \
+  sh -ec '
+    # Runs side by side share the gem volume, so only one installs into it at a time. The checkout is read-only and
+    # the lock frozen, so a Gemfile change has to be locked first.
+    flock /usr/local/bundle/.install-lock sh -c "bundle check >/dev/null 2>&1 || bundle install --quiet" || {
+      echo "Installing gems failed. If Gemfile.lock needs updating: docker compose run --rm app bundle install" >&2
+      exit 1
+    }
+    status=0
+    "$@" || status=$?
+    # The container runs as root, so hand the code-quality output back to the caller.
+    if [ -d /code-quality ]; then chown -R "$HOST_IDS" /app/tmp/quality; fi
+    exit "$status"' sh "$@" &
+wait $!

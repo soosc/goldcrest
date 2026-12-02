@@ -1,0 +1,10 @@
+# The plaintext tokens are in test/test_helpers/api_token_test_helper.rb.
+one:
+  user: one
+  name: Work laptop
+  token_digest: <%= ApiToken.digest("goldcrest_test_token_for_user_one") %>
+
+two:
+  user: two
+  name: Home desktop
+  token_digest: <%= ApiToken.digest("goldcrest_test_token_for_user_two") %>

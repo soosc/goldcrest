@@ -1,0 +1,12 @@
+standup_client:
+  recording: standup
+  position: 0
+  description: Write the desktop upload client
+  owner: Priya
+  due_on: 2026-12-04
+  transcript_at_ms: 12000
+
+other_users_item:
+  recording: other_users
+  position: 0
+  description: Two's confidential task

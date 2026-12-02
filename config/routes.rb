@@ -1,0 +1,24 @@
+Rails.application.routes.draw do
+  resource :session
+  resource :setup, only: %i[ new create ]
+  resources :passwords, param: :token
+  resources :api_tokens, only: %i[ index create destroy ]
+  resources :recordings, only: %i[ index show new create destroy ] do
+    resource :processing, only: :create, module: :recordings
+  end
+
+  namespace :api do
+    namespace :v1 do
+      resource :account, only: :show
+      resources :recordings, only: %i[ index show create ] do
+        resource :processing, only: :create, module: :recordings
+      end
+    end
+  end
+
+  # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
+  # Can be used by load balancers and uptime monitors to verify that the app is live.
+  get "up" => "rails/health#show", as: :rails_health_check
+
+  root "recordings#index"
+end

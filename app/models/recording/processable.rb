@@ -1,0 +1,115 @@
+# Transcribes a recording's audio tracks and turns the transcript into notes: a summary, decisions, action items and
+# follow-ups. Running it again replaces what an earlier run made.
+module Recording::Processable
+  extend ActiveSupport::Concern
+
+  SUMMARY_LENGTH = 20_000
+  LIST_ITEM_LENGTH = 1_000
+  MAX_LIST_ITEMS = 50
+
+  class_methods do
+    attr_writer :transcriber, :summarizer
+
+    def transcriber
+      @transcriber ||= OpenaiTranscriber.new
+    end
+
+    def summarizer
+      @summarizer ||= MeetingSummarizer.new
+    end
+  end
+
+  def process!
+    update!(status: "transcribing", failure_message: nil)
+    replace_transcript(transcribe)
+    raise Recording::ProcessingError, "No speech was found in the audio." if transcript_segments.empty?
+
+    update!(status: "summarizing")
+    apply_notes(self.class.summarizer.summarize(title:, held_at:, notes:, transcript: transcript_text))
+  end
+
+  # Queues a failed recording again, for when the failure was something since fixed, such as a missing API key. The lock
+  # makes a double click queue the job once: the second request sees the status the first one set.
+  def retry_processing
+    retried = with_lock do
+      update!(status: "uploaded", failure_message: nil) if status == "failed"
+    end
+    ProcessRecordingJob.perform_later(self) if retried
+    retried.present?
+  end
+
+  def fail!(message)
+    update!(status: "failed", failure_message: message.to_s.truncate(255))
+  end
+
+  def transcript_text
+    transcript_segments.map { |segment| "[#{TranscriptSegment.timestamp(segment.starts_at_ms)}] #{segment.speaker}: #{segment.text}" }.join("\n")
+  end
+
+  private
+    def transcribe
+      Recording::TRACKS.flat_map { |name, speaker| transcribe_track(name, speaker) }.sort_by { |segment| segment[:starts_at_ms] }
+    end
+
+    def transcribe_track(name, speaker)
+      audio = public_send(name)
+      return [] unless audio.attached?
+
+      audio.open do |file|
+        WavAudio.new(file).each_chunk.filter_map do |chunk|
+          text = self.class.transcriber.transcribe(chunk.data).to_s.squish.truncate(TranscriptSegment::TEXT_LENGTH)
+          { speaker:, starts_at_ms: chunk.starts_at_ms, ends_at_ms: chunk.ends_at_ms, text: } if text.present?
+        end
+      end
+    rescue WavAudio::FormatError => error
+      raise Recording::ProcessingError, "The #{name.to_s.humanize(capitalize: false)} #{error.message}. Upload 16-bit mono PCM WAV."
+    end
+
+    def replace_transcript(segments)
+      transaction do
+        transcript_segments.destroy_all
+        segments.each { |segment| transcript_segments.create!(segment) }
+      end
+    end
+
+    def apply_notes(notes)
+      transaction do
+        action_items.destroy_all
+        Array(notes["action_items"]).select { |item| item.is_a?(Hash) && item["description"].present? }.first(MAX_LIST_ITEMS).each_with_index do |item, position|
+          action_items.create!(
+            position:,
+            description: item["description"].to_s.squish.truncate(ActionItem::DESCRIPTION_LENGTH),
+            owner: item["owner"].to_s.squish.truncate(ActionItem::OWNER_LENGTH).presence,
+            due_on: parse_date(item["due_on"]),
+            transcript_at_ms: Integer(item["transcript_at_seconds"], exception: false)&.clamp(0, 1.day.to_i)&.*(1000)
+          )
+        end
+
+        update!(
+          title: suggested_title(notes["title"]),
+          summary: notes["summary"].to_s.strip.truncate(SUMMARY_LENGTH),
+          decisions: list(notes["decisions"]),
+          follow_ups: list(notes["follow_ups"]),
+          status: "ready",
+          processed_at: Time.current
+        )
+      end
+    end
+
+    # Keeps a title the owner gave and only replaces the placeholder.
+    def suggested_title(suggestion)
+      return title unless title == Recording::DEFAULT_TITLE && suggestion.to_s.squish.present?
+
+      suggestion.to_s.squish.truncate(Recording::TITLE_LENGTH)
+    end
+
+    def list(values)
+      Array(values).filter_map { |value| value.to_s.squish.truncate(LIST_ITEM_LENGTH).presence }.first(MAX_LIST_ITEMS)
+    end
+
+    def parse_date(value)
+      Date.iso8601(value.to_s) if value.present?
+    rescue Date::Error
+      nil
+    end
+end

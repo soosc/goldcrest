@@ -1,0 +1,85 @@
+# Goldcrest
+
+The self-hosted server for Goldcrest, an open-source meeting notetaker. The desktop app
+([goldcrest-desktop](../goldcrest-desktop)) records your meetings and uploads them here. The server
+transcribes them with OpenAI, writes notes with Claude (a summary, decisions, action items and follow-ups) and keeps
+them. You run it yourself, so your recordings and notes stay on infrastructure you control.
+
+## How a recording becomes notes
+
+1. The desktop app uploads a meeting as two WAV tracks: your microphone ("You") and the meeting's audio ("Others").
+2. `ProcessRecordingJob` cuts each track at pauses into pieces of 30 seconds or less, skips silent pieces, and sends
+   each piece to OpenAI's speech-to-text API. Each piece's start time becomes its timestamp in the transcript.
+3. Claude reads the timestamped transcript, plus any notes you took, and returns structured notes.
+4. The meeting's page shows the notes and the transcript. The desktop app can fetch the same notes from the API.
+
+A failed recording shows why it failed, with a button to try again.
+
+## Running it locally
+
+Ruby and Postgres run in Docker; nothing is installed on your machine.
+
+```sh
+export OPENAI_API_KEY=...      # or put both in a .env file, which git ignores
+export ANTHROPIC_API_KEY=...
+docker compose up -d --wait
+```
+
+Open http://localhost:3000 and create the server's account. That first page only works until one account exists.
+Then go to **API tokens**, make a token, and paste it and the server's address into the desktop app.
+
+## Configuration
+
+Set these in the environment, or in a `.env` file when running locally. A server can keep the provider settings in
+its own Rails credentials instead (`bin/rails credentials:edit`). Git ignores the credentials files, so they stay on
+that server.
+
+| Setting | Credentials key | Environment variable | Default |
+| --- | --- | --- | --- |
+| Secret key base (production) | | `SECRET_KEY_BASE` | none; required. Generate one with `bin/rails secret` |
+| Database host and port | | `DB_HOST`, `DB_PORT` | `127.0.0.1`, `5432` |
+| Database password (production) | | `GOLDCREST_DATABASE_PASSWORD` | none; the user is `goldcrest` |
+| OpenAI API key | `openai.api_key` | `OPENAI_API_KEY` | none; required |
+| Transcription model | `openai.transcription_model` | `OPENAI_TRANSCRIPTION_MODEL` | `gpt-transcribe` |
+| Anthropic API key | `anthropic.api_key` | `ANTHROPIC_API_KEY` | none; required |
+| Notes model | `anthropic.model` | `ANTHROPIC_MODEL` | `claude-opus-5-5` |
+
+Notes requests turn on Anthropic's server-side fallbacks (`fallbacks: :default`). If the first model declines a
+request, Anthropic retries it on another model.
+
+## API
+
+Every request sends an API token as `Authorization: Bearer goldcrest_...`.
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/v1/account` | Checks the token and returns the account's email address. |
+| `GET /api/v1/recordings?limit=25` | Lists the newest recordings, up to 100 at a time. |
+| `GET /api/v1/recordings/:id` | Returns one recording's status, notes, action items and transcript. |
+| `POST /api/v1/recordings` | Uploads a meeting as multipart form data (fields below). |
+
+Upload fields:
+
+- `microphone_audio` and/or `meeting_audio`: 16-bit mono PCM WAV, up to 600 MB each.
+- `title`: optional. If you leave it out, Claude names the meeting.
+- `started_at`: optional, ISO 8601.
+- `notes`: optional notes you took during the meeting.
+- `draft_transcript`: optional. The desktop app's own on-device transcript.
+
+The upload returns `201` with the recording. Its `status` goes from `uploaded` to `transcribing`, then `summarizing`,
+then `ready` or `failed`.
+
+## Tests and checks
+
+```sh
+script/test-in-containers                 # the tests
+script/test-in-containers bin/ci          # style, security audits, tests and seeds
+```
+
+Tests never reach OpenAI or Anthropic: they swap in fakes with `Recording.transcriber=` and `Recording.summarizer=`.
+See `CLAUDE.md` for the project's conventions and `docs/code-quality.md` for its rules.
+
+## License
+
+Goldcrest's server is licensed under the [GNU Affero General Public License v3.0](LICENSE). If you change it and let
+other people use your version over a network, the license requires you to offer them its source code.
