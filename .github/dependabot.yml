@@ -1,0 +1,42 @@
+# Weekly dependency PRs, Monday mornings Central time. Minor and patch updates come grouped into one PR per ecosystem.
+# Major updates get a PR each: close one you don't want and Dependabot skips that version. A release has to be 3 days
+# old first (cooldown), so a bad or hijacked one has time to be pulled. Security fixes ignore all of this and open as
+# soon as GitHub has an advisory (Dependabot security updates, in the repo's settings).
+#
+# Ruby isn't updated here. .ruby-version, the Dockerfile's ARG RUBY_VERSION and compose.yml's ruby image have to move
+# together, and Dependabot can only change the compose image, which the tests don't use (script/test-in-containers
+# reads .ruby-version). Bump all three by hand.
+version: 2
+
+updates:
+  - package-ecosystem: bundler
+    directory: /
+    schedule: &weekly
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Chicago
+    cooldown: &cooldown
+      default-days: 3
+    open-pull-requests-limit: 10
+    groups:
+      gems:
+        applies-to: version-updates
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: *weekly
+    cooldown: *cooldown
+    groups:
+      actions:
+        applies-to: version-updates
+        update-types: [minor, patch]
+
+  # compose.yml's postgres image.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: *weekly
+    cooldown: *cooldown
+    ignore:
+      - dependency-name: ruby
