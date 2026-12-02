@@ -11,12 +11,12 @@ version: 2
 updates:
   - package-ecosystem: bundler
     directory: /
-    schedule: &weekly
+    schedule:
       interval: weekly
       day: monday
       time: "06:00"
       timezone: America/Chicago
-    cooldown: &cooldown
+    cooldown:
       default-days: 3
     open-pull-requests-limit: 10
     groups:
@@ -26,8 +26,13 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
-    schedule: *weekly
-    cooldown: *cooldown
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Chicago
+    cooldown:
+      default-days: 3
     groups:
       actions:
         applies-to: version-updates
@@ -37,5 +42,10 @@ updates:
   # read, so the docker ecosystem has nothing to do.
   - package-ecosystem: docker-compose
     directory: /
-    schedule: *weekly
-    cooldown: *cooldown
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Chicago
+    cooldown:
+      default-days: 3
