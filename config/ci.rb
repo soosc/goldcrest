@@ -3,6 +3,7 @@
 # script installs gems, and test_helper.rb creates the test database in the run's own Postgres.
 
 CI.run do
+  step "Style: Ruby versions match", "script/check-ruby-version"
   step "Style: Ruby", "bin/rubocop"
 
   step "Security: Gem audit", "bin/bundler-audit"
