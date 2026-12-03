@@ -1,0 +1,39 @@
+<% content_for :title, "Settings" %>
+
+<h1>Settings</h1>
+<p>These apply to everyone on this server. Desktop apps read them before each upload.</p>
+
+<%= form_with model: @settings, url: settings_path, method: :patch, class: "stack" do |form| %>
+  <%= render "shared/errors", record: @settings %>
+
+  <fieldset>
+    <legend>Where meetings are transcribed</legend>
+    <label class="choice">
+      <%= form.radio_button :transcription_location, "server" %>
+      <span>
+        <strong>On this server</strong><br>
+        <span class="muted">Macs upload the audio, and the server sends it to OpenRouter to transcribe. The most accurate transcripts.</span>
+      </span>
+    </label>
+    <label class="choice">
+      <%= form.radio_button :transcription_location, "desktop" %>
+      <span>
+        <strong>On each person's Mac</strong><br>
+        <span class="muted">The desktop app transcribes with its built-in Whisper model and uploads the transcript. Audio never goes to OpenRouter, but transcripts are less accurate. The web page's upload form stops working.</span>
+      </span>
+    </label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Meeting audio</legend>
+    <label class="choice">
+      <%= form.check_box :desktop_uploads_audio %>
+      <span>
+        <strong>When Macs transcribe, upload the audio too</strong><br>
+        <span class="muted">The server keeps it with the meeting. Turn this off to keep audio on people's Macs. When the server transcribes, it always needs the audio.</span>
+      </span>
+    </label>
+  </fieldset>
+
+  <%= form.submit "Save" %>
+<% end %>

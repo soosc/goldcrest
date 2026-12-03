@@ -7,6 +7,7 @@ Rails.application.routes.draw do
     resource :setup_link, only: :create, module: :users
   end
   resources :invitations, only: %i[ show update ], param: :token
+  resource :settings, only: %i[ show update ]
   resources :recordings, only: %i[ index show new create destroy ] do
     resource :processing, only: :create, module: :recordings
   end
@@ -14,6 +15,7 @@ Rails.application.routes.draw do
   namespace :api do
     namespace :v1 do
       resource :account, only: :show
+      resource :settings, only: :show
       resources :recordings, only: %i[ index show create ] do
         resource :processing, only: :create, module: :recordings
       end

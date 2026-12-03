@@ -1,0 +1,37 @@
+require "test_helper"
+
+class SettingsControllerTest < ActionDispatch::IntegrationTest
+  test "only admins see or change the settings" do
+    sign_in_as users(:two)
+
+    get settings_path
+    assert_response :not_found
+
+    patch settings_path, params: { server_setting: { transcription_location: "desktop" } }
+    assert_response :not_found
+    assert_not ServerSetting.current.transcribe_on_desktop?
+  end
+
+  test "an admin moves transcription to the desktop and keeps audio on the Macs" do
+    sign_in_as users(:one)
+
+    get settings_path
+    assert_response :success
+    assert_select "input[type=radio][value=server][checked]"
+
+    patch settings_path, params: { server_setting: { transcription_location: "desktop", desktop_uploads_audio: "0" } }
+
+    assert_redirected_to settings_path
+    settings = ServerSetting.current
+    assert settings.transcribe_on_desktop?
+    assert_not settings.desktop_uploads_audio?
+  end
+
+  test "shows what's wrong with a bad setting" do
+    sign_in_as users(:one)
+
+    patch settings_path, params: { server_setting: { transcription_location: "somewhere" } }
+
+    assert_response :unprocessable_content
+  end
+end

@@ -104,13 +104,79 @@ class RecordingTest < ActiveSupport::TestCase
       recordings(:standup).transcript_text
   end
 
+  test "on a desktop-transcribing server, takes the Mac's transcript instead of audio" do
+    with_transcription("desktop", desktop_uploads_audio: false) do
+      recording = @user.recordings.create!(desktop_transcript: DESKTOP_TRANSCRIPT)
+
+      assert_equal "desktop", recording.transcribed_on
+      assert_equal [ [ "You", 0, 1500, "Hello there." ], [ "Others", 2000, 2000, "Hi." ] ],
+        recording.transcript_segments.map { |segment| [ segment.speaker, segment.starts_at_ms, segment.ends_at_ms, segment.text ] }
+    end
+  end
+
+  test "on a desktop-transcribing server, needs the transcript, and turns away audio unless the admin allows it" do
+    with_transcription("desktop", desktop_uploads_audio: false) do
+      assert_match "desktop app", errors_for(microphone_audio: wav_blob([ 1, 1000 ]))
+      assert_match "doesn't accept meeting audio", errors_for(desktop_transcript: DESKTOP_TRANSCRIPT, microphone_audio: wav_blob([ 1, 1000 ]))
+    end
+
+    with_transcription("desktop", desktop_uploads_audio: true) do
+      assert @user.recordings.create(desktop_transcript: DESKTOP_TRANSCRIPT, microphone_audio: wav_blob([ 1, 1000 ])).persisted?
+    end
+  end
+
+  test "turns away a desktop transcript that isn't a list of segments, or is too long" do
+    with_transcription("desktop") do
+      [ "words", [ "words" ], [ { "speaker" => "Narrator", "starts_at_ms" => 0, "ends_at_ms" => 1, "text" => "Hi" } ] ].each do |transcript|
+        assert_not @user.recordings.create(desktop_transcript: transcript).persisted?, transcript.inspect
+      end
+
+      stub_const(Recording, :MAX_DESKTOP_SEGMENTS, 1) do
+        assert_not @user.recordings.create(desktop_transcript: DESKTOP_TRANSCRIPT).persisted?
+      end
+    end
+  end
+
+  test "a server-transcribing server ignores a desktop transcript and transcribes the audio itself" do
+    recording = @user.recordings.create!(microphone_audio: wav_blob([ 2, 1000 ]), desktop_transcript: DESKTOP_TRANSCRIPT)
+
+    assert_equal "server", recording.transcribed_on
+    assert_empty recording.transcript_segments
+  end
+
+  test "process! writes notes from the Mac's transcript without sending anything to be transcribed" do
+    transcriber = FakeTranscriber.new
+    recording = with_transcription("desktop") { @user.recordings.create!(desktop_transcript: DESKTOP_TRANSCRIPT) }
+
+    with_providers(transcriber:) { recording.process! }
+
+    assert_empty transcriber.calls
+    assert_equal "ready", recording.reload.status
+    assert_equal [ "Hello there.", "Hi." ], recording.transcript_segments.map(&:text)
+  end
+
+  test "process! won't send a server recording's audio out once Macs transcribe" do
+    transcriber = FakeTranscriber.new
+    recording = @user.recordings.create!(microphone_audio: wav_blob([ 2, 1000 ]))
+
+    with_transcription("desktop") do
+      error = with_providers(transcriber:) { assert_raises(Recording::ProcessingError) { recording.process! } }
+      assert_match "won't send this recording's audio out", error.message
+
+      with_providers(transcriber:) { recordings(:standup).process! }
+      assert_equal "ready", recordings(:standup).reload.status
+    end
+
+    assert_empty transcriber.calls
+  end
+
+  DESKTOP_TRANSCRIPT = [
+    { "speaker" => "You", "starts_at_ms" => 0, "ends_at_ms" => 1500, "text" => " Hello  there. " },
+    { "speaker" => "Others", "starts_at_ms" => "2000", "ends_at_ms" => 2000, "text" => "Hi." }
+  ].freeze
+
   private
-    def stub_const(klass, name, value)
-      original = klass.send(:remove_const, name)
-      klass.const_set(name, value)
-      yield
-    ensure
-      klass.send(:remove_const, name)
-      klass.const_set(name, original)
+    def errors_for(attributes)
+      @user.recordings.new(attributes).tap(&:valid?).errors.full_messages.to_sentence
     end
 end

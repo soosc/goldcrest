@@ -3,9 +3,10 @@ class TranscriptSegment < ApplicationRecord
 
   belongs_to :recording
 
-  validates :speaker, presence: true, length: { maximum: 50 }
+  validates :speaker, inclusion: { in: Recording::TRACKS.values }
   validates :text, presence: true, length: { maximum: TEXT_LENGTH }
-  validates :starts_at_ms, :ends_at_ms, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  validates :starts_at_ms, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  validates :ends_at_ms, numericality: { only_integer: true, greater_than_or_equal_to: :starts_at_ms }, if: :starts_at_ms
 
   # 75_000 ms reads as "01:15", and anything past an hour as "1:01:15".
   def self.timestamp(ms)

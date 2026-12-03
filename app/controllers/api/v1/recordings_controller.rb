@@ -14,18 +14,30 @@ class Api::V1::RecordingsController < Api::V1::BaseController
   end
 
   # Takes multipart form data: one or both audio tracks as WAV files, plus optional title, started_at, notes and the
-  # desktop app's own draft transcript.
+  # desktop app's own draft transcript. When the server is set to transcribe on the desktop, transcript_segments carries
+  # the Mac's transcript as a JSON array, and the audio is optional or turned away, as GET /api/v1/settings says.
   def create
     @recording = Current.user.recordings.new(recording_params)
+    @recording.desktop_transcript = desktop_transcript if params.key?(:transcript_segments)
 
     if @recording.save
       render :show, status: :created, location: api_v1_recording_url(@recording)
     else
       render_error "The recording couldn't be saved.", :unprocessable_content, details: @recording.errors.full_messages
     end
+  rescue JSON::ParserError
+    render_error "Send transcript_segments as a JSON array.", :bad_request
   end
 
   private
+    # A form field sent as nested params isn't JSON text, so it's turned away like text that doesn't parse.
+    def desktop_transcript
+      value = params[:transcript_segments]
+      raise JSON::ParserError, "transcript_segments isn't text" unless value.is_a?(String)
+
+      JSON.parse(value)
+    end
+
     def recording_params
       params.permit(:title, :started_at, :notes, :draft_transcript, :microphone_audio, :meeting_audio).tap do |permitted|
         permitted.delete(:title) if permitted[:title].blank?

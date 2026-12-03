@@ -8,8 +8,8 @@ SimpleCov.start "rails" do
   # fails. Only bin/ci sets CHECK_COVERAGE: a run of some of the tests would always fall short. Raise them as coverage
   # grows.
   if ENV["CHECK_COVERAGE"]
-    coverage :line, minimum: 85
-    coverage :branch, minimum: 70
+    coverage :line, minimum: 90
+    coverage :branch, minimum: 77
   end
 end
 
@@ -31,6 +31,24 @@ module ActiveSupport
     # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
     fixtures :all
 
-    # Add more helper methods to be used by all tests here...
+    # Swaps a constant, such as a limit, for the length of the block.
+    def stub_const(klass, name, value)
+      original = klass.send(:remove_const, name)
+      klass.const_set(name, value)
+      yield
+    ensure
+      klass.send(:remove_const, name)
+      klass.const_set(name, original)
+    end
+
+    # Sets the admin's transcription settings for the length of the block.
+    def with_transcription(location, desktop_uploads_audio: true)
+      settings = ServerSetting.current
+      previous = settings.attributes.slice("transcription_location", "desktop_uploads_audio")
+      settings.update!(transcription_location: location, desktop_uploads_audio:)
+      yield
+    ensure
+      settings.update!(previous)
+    end
   end
 end

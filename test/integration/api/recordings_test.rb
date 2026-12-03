@@ -110,4 +110,56 @@ class Api::RecordingsTest < ActionDispatch::IntegrationTest
 
     assert_response :not_found
   end
+
+  test "settings tell the desktop app where to transcribe and whether to send audio" do
+    get api_v1_settings_path, headers: api_headers
+    assert_equal({ "transcription_location" => "server", "desktop_uploads_audio" => true }, response.parsed_body)
+
+    with_transcription("desktop", desktop_uploads_audio: false) do
+      get api_v1_settings_path, headers: api_headers
+      assert_equal({ "transcription_location" => "desktop", "desktop_uploads_audio" => false }, response.parsed_body)
+    end
+  end
+
+  test "settings need a token" do
+    get api_v1_settings_path, headers: { "Accept" => "application/json" }
+
+    assert_response :unauthorized
+  end
+
+  test "uploads the Mac's transcript without audio when Macs transcribe" do
+    segments = [ { speaker: "You", starts_at_ms: 0, ends_at_ms: 900, text: "Hello." } ]
+
+    with_transcription("desktop", desktop_uploads_audio: false) do
+      post api_v1_recordings_path, params: { title: "Desk check", transcript_segments: segments.to_json }, headers: api_headers
+    end
+
+    assert_response :created
+    assert_equal "desktop", response.parsed_body.dig("recording", "transcribed_on")
+    recording = users(:one).recordings.find(response.parsed_body.dig("recording", "id"))
+    assert_equal [ "Hello." ], recording.transcript_segments.map(&:text)
+    assert_empty recording.audio_tracks
+  end
+
+  test "turns away audio and missing transcripts when Macs transcribe and keep the audio" do
+    with_transcription("desktop", desktop_uploads_audio: false) do
+      post api_v1_recordings_path, params: { transcript_segments: "[]", microphone_audio: wav_upload([ 2, 1000 ]) }, headers: api_headers
+      assert_response :unprocessable_content
+      assert_includes response.parsed_body["details"].join, "doesn't accept meeting audio"
+
+      post api_v1_recordings_path, params: { microphone_audio: wav_upload([ 2, 1000 ]) }, headers: api_headers
+      assert_response :unprocessable_content
+      assert_includes response.parsed_body["details"].join, "desktop app"
+    end
+  end
+
+  test "transcript segments must be a JSON array" do
+    with_transcription("desktop") do
+      post api_v1_recordings_path, params: { transcript_segments: "not json" }, headers: api_headers
+      assert_response :bad_request
+
+      post api_v1_recordings_path, params: { transcript_segments: { speaker: "You" } }, headers: api_headers
+      assert_response :bad_request
+    end
+  end
 end

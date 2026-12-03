@@ -67,3 +67,7 @@ form.button_to { display: inline; }
 .token { padding: 1rem; background: var(--surface); border-radius: 6px; overflow-x: auto; user-select: all; }
 .actions { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: flex-end; }
 input[type=email] { min-width: 16rem; }
+fieldset { border: 1px solid var(--line); border-radius: 6px; padding: .6rem .9rem; margin: 0 0 .6rem; display: grid; gap: .6rem; }
+legend { font-weight: 600; padding: 0 .3rem; }
+.choice { display: flex; gap: .6rem; align-items: flex-start; }
+.choice input { margin-top: .35rem; }

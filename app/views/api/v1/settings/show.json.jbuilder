@@ -1,0 +1,2 @@
+json.transcription_location @settings.transcription_location
+json.desktop_uploads_audio @settings.accepts_audio?
