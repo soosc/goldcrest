@@ -1,11 +1,12 @@
-# Turns a meeting transcript into notes with OpenAI's Responses API: a title, a summary, decisions, action items and
-# follow-ups.
-class OpenaiSummarizer
-  include OpenaiApi
+# Turns a meeting transcript into notes through OpenRouter's chat completions API: a title, a summary, decisions, action
+# items and follow-ups. OpenRouter fronts many models, so the notes model is a setting, such as openai/gpt-6.2-sol or
+# anthropic/claude-sonnet-5.5.
+class OpenrouterSummarizer
+  include OpenrouterApi
 
-  ENDPOINT = URI("https://api.openai.com/v1/responses").freeze
+  ENDPOINT = URI("https://openrouter.ai/api/v1/chat/completions").freeze
   # The model's reasoning counts against this as well as the notes it writes.
-  MAX_OUTPUT_TOKENS = 32_000
+  MAX_TOKENS = 32_000
   # The answer comes back in one piece, after the model has reasoned about the whole meeting, which can take minutes.
   READ_TIMEOUT = 10.minutes.to_i
   REASONING_EFFORT = "medium".freeze
@@ -53,21 +54,21 @@ class OpenaiSummarizer
     was short or had little substance, keep the notes short to match.
   PROMPT
 
-  def initialize(api_key: Rails.configuration.x.openai_api_key, model: Rails.configuration.x.notes_model)
+  def initialize(api_key: Rails.configuration.x.openrouter_api_key, model: Rails.configuration.x.notes_model)
     @api_key = api_key
     @model = model
   end
 
   # Returns the notes as a hash with string keys, shaped like SCHEMA.
   def summarize(title:, held_at:, notes:, transcript:)
-    raise Recording::ProcessingError, "Set OPENAI_API_KEY on the server so it can write meeting notes." if @api_key.blank?
+    raise Recording::ProcessingError, "Set OPENROUTER_API_KEY on the server so it can write meeting notes." if @api_key.blank?
 
-    answer = parse(deliver(request_for(prompt(title:, held_at:, notes:, transcript:))), failure: "OpenAI couldn't write the notes", setting: "OPENAI_NOTES_MODEL")
+    answer = parse(deliver(request_for(prompt(title:, held_at:, notes:, transcript:))), failure: "OpenRouter couldn't write the notes", setting: "OPENROUTER_NOTES_MODEL")
     JSON.parse(notes_from(answer))
   rescue *NETWORK_ERRORS => error
-    raise Recording::TransientError, "Couldn't reach OpenAI (#{error.class})."
+    raise Recording::TransientError, "Couldn't reach OpenRouter (#{error.class})."
   rescue JSON::ParserError
-    raise Recording::TransientError, "OpenAI sent notes that weren't JSON."
+    raise Recording::TransientError, "The notes model sent notes that weren't JSON."
   end
 
   private
@@ -91,43 +92,36 @@ class OpenaiSummarizer
     def request_for(prompt)
       post(
         model: @model,
-        # Meetings are private: don't keep the answer on OpenAI's side for later retrieval.
-        store: false,
-        max_output_tokens: MAX_OUTPUT_TOKENS,
+        max_tokens: MAX_TOKENS,
         reasoning: { effort: REASONING_EFFORT },
-        text: { format: { type: "json_schema", name: "meeting_notes", strict: true, schema: SCHEMA } },
-        input: [
-          { role: "developer", content: SYSTEM_PROMPT },
+        response_format: { type: "json_schema", json_schema: { name: "meeting_notes", strict: true, schema: SCHEMA } },
+        # Only route to providers that honor the schema; otherwise OpenRouter treats it as a hint.
+        provider: { require_parameters: true },
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
           { role: "user", content: prompt }
         ]
       )
     end
 
-    # The notes' JSON text, from the message among the answer's output items.
+    # The notes' JSON text, from the answer's first choice.
     def notes_from(answer)
-      parts = message_parts(answer)
-      raise Recording::ProcessingError, "OpenAI declined to summarize this meeting." if parts.any? { |part| part["type"] == "refusal" }
+      choice = Array(answer["choices"]).first
+      raise Recording::TransientError, "OpenRouter sent an answer without notes." unless choice
 
-      check_finished(answer)
-      parts.select { |part| part["type"] == "output_text" }.pluck("text").join
+      check_finished(choice)
+      choice.dig("message", "content").to_s
     end
 
-    def message_parts(answer)
-      Array(answer["output"]).select { |item| item["type"] == "message" }.flat_map { |item| Array(item["content"]) }
-    end
+    # A refusal or an answer cut short won't come out better next time, but one that failed partway might.
+    def check_finished(choice)
+      if choice.dig("message", "refusal").present? || choice["finish_reason"] == "content_filter"
+        raise Recording::ProcessingError, "The notes model declined to summarize this meeting."
+      end
 
-    # An answer cut short won't come out better next time, but one that failed partway might.
-    def check_finished(answer)
-      case answer["status"]
-      when "completed"
-        nil
-      when "incomplete"
-        reason = answer.dig("incomplete_details", "reason")
-        raise Recording::ProcessingError, "The meeting notes ran past OpenAI's length limit." if reason == "max_output_tokens"
-
-        raise Recording::ProcessingError, "OpenAI stopped writing the notes (#{reason || "no reason given"})."
-      else
-        raise Recording::TransientError, "OpenAI didn't finish the notes (status #{answer["status"] || "missing"})."
+      case choice["finish_reason"]
+      when "length" then raise Recording::ProcessingError, "The meeting notes ran past the notes model's length limit."
+      when "error" then raise Recording::TransientError, "The notes model failed partway through."
       end
     end
 end

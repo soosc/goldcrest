@@ -11,11 +11,11 @@ module Recording::Processable
     attr_writer :transcriber, :summarizer
 
     def transcriber
-      @transcriber ||= OpenaiTranscriber.new
+      @transcriber ||= OpenrouterTranscriber.new
     end
 
     def summarizer
-      @summarizer ||= OpenaiSummarizer.new
+      @summarizer ||= OpenrouterSummarizer.new
     end
   end
 

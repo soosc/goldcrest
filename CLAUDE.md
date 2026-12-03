@@ -62,7 +62,7 @@ credentials and customer data out of them.
 
 ## Secrets
 
-Secrets come from the environment: `SECRET_KEY_BASE`, the database password and the OpenAI key. Never
+Secrets come from the environment: `SECRET_KEY_BASE`, the database password and the OpenRouter key. Never
 commit Rails credentials. Git ignores `config/credentials.yml.enc`, so a self-hosted server that uses credentials
 keeps them on that machine. The README's Configuration section lists every setting.
 

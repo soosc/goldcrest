@@ -18,7 +18,7 @@ module AudioTestHelper
     { io: StringIO.new(wav(*parts)), filename: "audio.wav", content_type: "audio/wav" }
   end
 
-  # Stands in for OpenaiTranscriber: answers each piece with the next of its replies and remembers what it was sent.
+  # Stands in for OpenrouterTranscriber: answers each piece with the next of its replies and remembers what it was sent.
   class FakeTranscriber
     attr_reader :calls
 
@@ -36,7 +36,7 @@ module AudioTestHelper
     end
   end
 
-  # Stands in for OpenaiSummarizer.
+  # Stands in for OpenrouterSummarizer.
   class FakeSummarizer
     attr_reader :calls
 

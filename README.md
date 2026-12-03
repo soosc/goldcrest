@@ -2,15 +2,15 @@
 
 The self-hosted server for Goldcrest, an open-source meeting notetaker. The desktop app
 ([goldcrest-desktop](https://github.com/soosc/goldcrest-desktop)) records your meetings and uploads them here. The server
-transcribes them and writes notes (a summary, decisions, action items and follow-ups) with OpenAI, and keeps
-them. You run it yourself, so your recordings and notes stay on infrastructure you control.
+transcribes them and writes notes (a summary, decisions, action items and follow-ups) through
+[OpenRouter](https://openrouter.ai), and keeps them. You run it yourself, so your recordings and notes stay on infrastructure you control.
 
 ## How a recording becomes notes
 
 1. The desktop app uploads a meeting as two WAV tracks: your microphone ("You") and the meeting's audio ("Others").
 2. `ProcessRecordingJob` cuts each track at pauses into pieces of 30 seconds or less, skips silent pieces, and sends
-   each piece to OpenAI's speech-to-text API. Each piece's start time becomes its timestamp in the transcript.
-3. An OpenAI model reads the timestamped transcript, plus any notes you took, and returns structured notes.
+   each piece to OpenRouter's speech-to-text API. Each piece's start time becomes its timestamp in the transcript.
+3. The notes model reads the timestamped transcript, plus any notes you took, and returns structured notes.
 4. The meeting's page shows the notes and the transcript. The desktop app can fetch the same notes from the API.
 
 A failed recording shows why it failed, with a button to try again.
@@ -20,7 +20,7 @@ A failed recording shows why it failed, with a button to try again.
 Ruby and Postgres run in Docker; nothing is installed on your machine.
 
 ```sh
-export OPENAI_API_KEY=...      # or put it in a .env file, which git ignores
+export OPENROUTER_API_KEY=...  # or put it in a .env file, which git ignores
 docker compose up -d --wait
 ```
 
@@ -38,12 +38,18 @@ that server.
 | Secret key base (production) | | `SECRET_KEY_BASE` | none; required. Generate one with `bin/rails secret` |
 | Database host and port | | `DB_HOST`, `DB_PORT` | `127.0.0.1`, `5432` |
 | Database password (production) | | `GOLDCREST_DATABASE_PASSWORD` | none; the user is `goldcrest` |
-| OpenAI API key | `openai.api_key` | `OPENAI_API_KEY` | none; required |
-| Transcription model | `openai.transcription_model` | `OPENAI_TRANSCRIPTION_MODEL` | `gpt-transcribe` |
-| Notes model | `openai.notes_model` | `OPENAI_NOTES_MODEL` | `gpt-6.2-sol` |
+| OpenRouter API key | `openrouter.api_key` | `OPENROUTER_API_KEY` | none; required |
+| Transcription model | `openrouter.transcription_model` | `OPENROUTER_TRANSCRIPTION_MODEL` | `openai/gpt-transcribe` |
+| Notes model | `openrouter.notes_model` | `OPENROUTER_NOTES_MODEL` | `openai/gpt-6.2-sol` |
 
-Notes requests go to OpenAI's Responses API with `store: false`, so OpenAI doesn't keep the notes for later
-retrieval. For more careful notes at about four times the price, set the notes model to `gpt-6.2-astra`.
+Models use OpenRouter's names, from [openrouter.ai/models](https://openrouter.ai/models). The notes model must support
+structured outputs, and requests only go to providers that honor them. For more careful notes at about four times the
+price, use `openai/gpt-6.2-astra`; `anthropic/claude-sonnet-5.5` costs the same as the default. Transcription models
+are listed at [openrouter.ai/api/v1/audio/transcriptions/models](https://openrouter.ai/api/v1/audio/transcriptions/models).
+
+OpenRouter doesn't keep prompts or answers unless you turn that on. To keep meetings away from providers that might
+train on them, turn off those providers in your OpenRouter account's privacy settings, which apply to every request.
+If OpenRouter runs out of credits, recordings fail with a message saying so; add credits and press **Try again**.
 
 ## API
 
@@ -78,7 +84,7 @@ Every test run writes a SimpleCov coverage report to `coverage/index.html`. `bin
 falls below the floors in `test/test_helper.rb`, and CI shows the totals on the run's summary page and keeps the report
 as an artifact.
 
-Tests never reach OpenAI: they swap in fakes with `Recording.transcriber=` and `Recording.summarizer=`.
+Tests never reach OpenRouter: they swap in fakes with `Recording.transcriber=` and `Recording.summarizer=`.
 See `CLAUDE.md` for the project's conventions and `docs/code-quality.md` for its rules.
 
 ## Contributing and security

@@ -21,7 +21,7 @@ require "rails/test_help"
 require_relative "test_helpers/session_test_helper"
 require_relative "test_helpers/api_token_test_helper"
 require_relative "test_helpers/audio_test_helper"
-require_relative "test_helpers/openai_test_helper"
+require_relative "test_helpers/openrouter_test_helper"
 
 module ActiveSupport
   class TestCase

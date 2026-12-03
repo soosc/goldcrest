@@ -4,7 +4,7 @@
 # This Dockerfile is designed for production, not development. Use with Kamal or build'n'run by hand:
 # docker build -t goldcrest .
 # docker run -d -p 80:80 -e SECRET_KEY_BASE=<from bin/rails secret> -e DB_HOST=<postgres host> -e GOLDCREST_DATABASE_PASSWORD=<password> \
-#   -e OPENAI_API_KEY=<key> --name goldcrest goldcrest
+#   -e OPENROUTER_API_KEY=<key> --name goldcrest goldcrest
 
 # For a containerized dev environment, see Dev Containers: https://guides.rubyonrails.org/getting_started_with_devcontainer.html
 
