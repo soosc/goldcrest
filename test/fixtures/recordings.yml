@@ -17,7 +17,7 @@ broken:
   user: one
   title: Planning
   status: failed
-  failure_message: Set OPENAI_API_KEY on the server so it can transcribe recordings.
+  failure_message: Set OPENROUTER_API_KEY on the server so it can transcribe recordings.
 
 other_users:
   user: two

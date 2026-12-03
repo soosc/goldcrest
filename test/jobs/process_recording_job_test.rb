@@ -11,16 +11,16 @@ class ProcessRecordingJobTest < ActiveJob::TestCase
 
   test "marks the recording failed when trying again won't help" do
     recording = users(:one).recordings.create!(microphone_audio: wav_blob([ 2, 1000 ]))
-    transcriber = FakeTranscriber.new(error: Recording::ProcessingError.new("Set OPENAI_API_KEY on the server."))
+    transcriber = FakeTranscriber.new(error: Recording::ProcessingError.new("Set OPENROUTER_API_KEY on the server."))
 
     with_providers(transcriber:) { ProcessRecordingJob.perform_now(recording) }
 
-    assert_equal [ "failed", "Set OPENAI_API_KEY on the server." ], [ recording.reload.status, recording.failure_message ]
+    assert_equal [ "failed", "Set OPENROUTER_API_KEY on the server." ], [ recording.reload.status, recording.failure_message ]
   end
 
   test "tries again later when a provider is busy" do
     recording = users(:one).recordings.create!(microphone_audio: wav_blob([ 2, 1000 ]))
-    transcriber = FakeTranscriber.new(error: Recording::TransientError.new("OpenAI is busy."))
+    transcriber = FakeTranscriber.new(error: Recording::TransientError.new("OpenRouter is busy."))
 
     assert_enqueued_with(job: ProcessRecordingJob) do
       with_providers(transcriber:) { ProcessRecordingJob.perform_now(recording) }

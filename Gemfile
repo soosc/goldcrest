@@ -64,5 +64,3 @@ group :test do
   # Line and branch coverage for every test run, written to coverage/ [https://github.com/simplecov-ruby/simplecov]
   gem "simplecov", require: false
 end
-
-gem "anthropic", "~> 2.16"

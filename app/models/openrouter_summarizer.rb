@@ -1,8 +1,17 @@
-# Turns a meeting transcript into notes with Claude: a title, a summary, decisions, action items and follow-ups.
-class MeetingSummarizer
-  BETAS = [ "server-side-fallback-2026-07-01" ].freeze
-  MAX_TOKENS = 16_000
+# Turns a meeting transcript into notes through OpenRouter's chat completions API: a title, a summary, decisions, action
+# items and follow-ups. OpenRouter fronts many models, so the notes model is a setting, such as openai/gpt-6.2-sol or
+# anthropic/claude-sonnet-5.5.
+class OpenrouterSummarizer
+  include OpenrouterApi
 
+  ENDPOINT = URI("https://openrouter.ai/api/v1/chat/completions").freeze
+  # The model's reasoning counts against this as well as the notes it writes.
+  MAX_TOKENS = 32_000
+  # The answer comes back in one piece, after the model has reasoned about the whole meeting, which can take minutes.
+  READ_TIMEOUT = 10.minutes.to_i
+  REASONING_EFFORT = "medium".freeze
+
+  # Strict structured outputs need every property listed in required and additionalProperties false on every object.
   NULLABLE_STRING = { anyOf: [ { type: "string" }, { type: "null" } ] }.freeze
   SCHEMA = {
     type: "object",
@@ -45,26 +54,21 @@ class MeetingSummarizer
     was short or had little substance, keep the notes short to match.
   PROMPT
 
-  def initialize(api_key: Rails.configuration.x.anthropic_api_key, model: Rails.configuration.x.summary_model)
+  def initialize(api_key: Rails.configuration.x.openrouter_api_key, model: Rails.configuration.x.notes_model)
     @api_key = api_key
     @model = model
   end
 
   # Returns the notes as a hash with string keys, shaped like SCHEMA.
   def summarize(title:, held_at:, notes:, transcript:)
-    raise Recording::ProcessingError, "Set ANTHROPIC_API_KEY on the server so it can write meeting notes." if @api_key.blank?
+    raise Recording::ProcessingError, "Set OPENROUTER_API_KEY on the server so it can write meeting notes." if @api_key.blank?
 
-    message = request(prompt(title:, held_at:, notes:, transcript:))
-    raise Recording::ProcessingError, "Claude declined to summarize this meeting." if message.stop_reason == :refusal
-    raise Recording::ProcessingError, "The meeting notes ran past Claude's length limit." if message.stop_reason == :max_tokens
-
-    JSON.parse(message.content.select { |block| block.type == :text }.map(&:text).join)
-  rescue Anthropic::Errors::APIConnectionError, Anthropic::Errors::RateLimitError, Anthropic::Errors::InternalServerError => error
-    raise Recording::TransientError, "Claude is unavailable (#{error.class.name.demodulize})."
-  rescue Anthropic::Errors::APIStatusError => error
-    raise Recording::ProcessingError, "Claude couldn't write the notes (HTTP #{error.status}). Check the server's ANTHROPIC_API_KEY and ANTHROPIC_MODEL."
+    answer = parse(deliver(request_for(prompt(title:, held_at:, notes:, transcript:))), failure: "OpenRouter couldn't write the notes", setting: "OPENROUTER_NOTES_MODEL")
+    JSON.parse(notes_from(answer))
+  rescue *NETWORK_ERRORS => error
+    raise Recording::TransientError, "Couldn't reach OpenRouter (#{error.class})."
   rescue JSON::ParserError
-    raise Recording::TransientError, "Claude sent notes that weren't JSON."
+    raise Recording::TransientError, "The notes model sent notes that weren't JSON."
   end
 
   private
@@ -85,21 +89,39 @@ class MeetingSummarizer
       PROMPT
     end
 
-    # Tests replace this, so they never reach the network. Streaming keeps a long meeting from hitting a request
-    # timeout; fallbacks let Anthropic retry on another model if the first one declines.
-    def request(prompt)
-      client.beta.messages.stream(
+    def request_for(prompt)
+      post(
         model: @model,
         max_tokens: MAX_TOKENS,
-        betas: BETAS,
-        fallbacks: :default,
-        output_config: { effort: :medium, format: { type: :json_schema, schema: SCHEMA } },
-        system_: SYSTEM_PROMPT,
-        messages: [ { role: "user", content: prompt } ]
-      ).accumulated_message
+        reasoning: { effort: REASONING_EFFORT },
+        response_format: { type: "json_schema", json_schema: { name: "meeting_notes", strict: true, schema: SCHEMA } },
+        # Only route to providers that honor the schema; otherwise OpenRouter treats it as a hint.
+        provider: { require_parameters: true },
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: prompt }
+        ]
+      )
     end
 
-    def client
-      Anthropic::Client.new(api_key: @api_key, max_retries: 2)
+    # The notes' JSON text, from the answer's first choice.
+    def notes_from(answer)
+      choice = Array(answer["choices"]).first
+      raise Recording::TransientError, "OpenRouter sent an answer without notes." unless choice
+
+      check_finished(choice)
+      choice.dig("message", "content").to_s
+    end
+
+    # A refusal or an answer cut short won't come out better next time, but one that failed partway might.
+    def check_finished(choice)
+      if choice.dig("message", "refusal").present? || choice["finish_reason"] == "content_filter"
+        raise Recording::ProcessingError, "The notes model declined to summarize this meeting."
+      end
+
+      case choice["finish_reason"]
+      when "length" then raise Recording::ProcessingError, "The meeting notes ran past the notes model's length limit."
+      when "error" then raise Recording::TransientError, "The notes model failed partway through."
+      end
     end
 end
