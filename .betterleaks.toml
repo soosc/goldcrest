@@ -16,12 +16,12 @@ paths = ['''^(compose\.yml|script/test-in-containers)$''']
 regexTarget = "secret"
 regexes = ['''^postgres$''']
 
-# Passwords that the sign-in, setup, invitation and password-reset tests type into forms. They only ever exist in the
-# test database, which script/test-in-containers throws away after each run.
+# Passwords that the sign-in, setup, invitation, device-approval and password-reset tests type into forms. They only
+# ever exist in the test database, which script/test-in-containers throws away after each run.
 [[allowlists]]
 description = "Test passwords in the auth tests"
 targetRules = ["generic-password"]
 condition = "AND"
-paths = ['''^test/(controllers/(invitations|passwords|sessions|setups)_controller_test|models/user_test)\.rb$''']
+paths = ['''^test/(controllers/(device_approvals|invitations|passwords|sessions|setups)_controller_test|models/user_test)\.rb$''']
 regexTarget = "secret"
 regexes = ['''^(a (new )?long password|short|password|wrong)$''']

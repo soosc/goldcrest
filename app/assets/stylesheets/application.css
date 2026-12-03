@@ -71,3 +71,4 @@ fieldset { border: 1px solid var(--line); border-radius: 6px; padding: .6rem .9r
 legend { font-weight: 600; padding: 0 .3rem; }
 .choice { display: flex; gap: .6rem; align-items: flex-start; }
 .choice input { margin-top: .35rem; }
+.user-code { font-family: ui-monospace, monospace; font-size: 1.6rem; letter-spacing: .15em; text-align: center; max-width: 16rem; }

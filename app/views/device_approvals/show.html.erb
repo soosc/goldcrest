@@ -1,0 +1,20 @@
+<% content_for :title, "Connect the desktop app" %>
+
+<h1>Connect the desktop app</h1>
+
+<% if @authorization&.state == :pending %>
+  <p>An app calling itself <strong><%= @authorization.client_name %></strong> wants to upload meetings to your account, <%= Current.user.email_address %>.</p>
+  <p>Only approve it if the desktop app in front of you shows this code:</p>
+  <p class="token user-code"><%= @authorization.display_code %></p>
+  <div class="inline-form">
+    <%= button_to "Approve", device_approval_path, params: { code: @authorization.display_code } %>
+    <%= button_to "Turn down", device_approval_path, method: :delete, params: { code: @authorization.display_code }, class: "link-button danger" %>
+  </div>
+<% else %>
+  <p>Enter the code the desktop app shows.</p>
+  <%= form_with url: device_approval_path, method: :get, class: "inline-form" do |form| %>
+    <%= form.label :code, "Code" %>
+    <%= form.text_field :code, required: true, maxlength: 20, autocomplete: "off", autocapitalize: "characters", placeholder: "BCDF-GHJK" %>
+    <%= form.submit "Continue" %>
+  <% end %>
+<% end %>
