@@ -74,9 +74,24 @@ OpenRouter doesn't keep prompts or answers unless you turn that on. To keep meet
 train on them, turn off those providers in your OpenRouter account's privacy settings, which apply to every request.
 If OpenRouter runs out of credits, recordings fail with a message saying so; add credits and press **Try again**.
 
+## Signing in from the desktop app
+
+The desktop app connects without anyone copying a token, the way a TV app signs in (OAuth's device authorization grant,
+RFC 8628):
+
+1. The app calls `POST /api/v1/device_authorizations` with an optional `client_name`. It gets a secret `device_code`, a
+   short `user_code` such as `BCDF-GHJK`, the `verification_url_complete` to open in the browser, `expires_in` (600
+   seconds) and `interval` (5 seconds).
+2. The app shows the code and opens the page. The person signs in, checks that the code matches, and approves.
+3. Meanwhile the app calls `POST /api/v1/device_token` with its `device_code` every `interval` seconds. It gets `202`
+   while waiting, then `201` with `api_token` and `email_address`, once. `403` means it was turned down, `410` that it
+   expired or was already used, and `409` that the account already has as many API tokens as it may.
+
+The token is named after the app and appears on the **API tokens** page, where it can be revoked like any other.
+
 ## API
 
-Every request sends an API token as `Authorization: Bearer goldcrest_...`.
+Every request sends an API token as `Authorization: Bearer goldcrest_...`, except the two sign-in requests above.
 
 | Request | What it does |
 | --- | --- |

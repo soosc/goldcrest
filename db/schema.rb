@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_040000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_050000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -64,6 +64,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_040000) do
     t.datetime "updated_at", null: false
     t.index ["token_digest"], name: "index_api_tokens_on_token_digest", unique: true
     t.index ["user_id"], name: "index_api_tokens_on_user_id"
+  end
+
+  create_table "device_authorizations", force: :cascade do |t|
+    t.string "device_code_digest", null: false
+    t.string "user_code", null: false
+    t.string "client_name", null: false
+    t.bigint "user_id"
+    t.datetime "expires_at", null: false
+    t.datetime "approved_at"
+    t.datetime "denied_at"
+    t.datetime "redeemed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["device_code_digest"], name: "index_device_authorizations_on_device_code_digest", unique: true
+    t.index ["expires_at"], name: "index_device_authorizations_on_expires_at"
+    t.index ["user_code"], name: "index_device_authorizations_on_user_code", unique: true
+    t.index ["user_id"], name: "index_device_authorizations_on_user_id"
   end
 
   create_table "recordings", force: :cascade do |t|
@@ -126,6 +143,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_040000) do
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "api_tokens", "users"
+  add_foreign_key "device_authorizations", "users"
   add_foreign_key "recordings", "users"
   add_foreign_key "sessions", "users"
   add_foreign_key "transcript_segments", "recordings"
