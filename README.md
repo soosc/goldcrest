@@ -25,7 +25,7 @@ export ANTHROPIC_API_KEY=...
 docker compose up -d --wait
 ```
 
-Open http://localhost:3000 and create the server's account. That first page only works until one account exists.
+Open http://localhost:3000 and create the server's first account, which is its admin. That first page only works until one account exists.
 Then go to **API tokens**, make a token, and paste it and the server's address into the desktop app.
 
 ## People
