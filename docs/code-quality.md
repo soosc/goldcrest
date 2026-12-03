@@ -70,7 +70,7 @@ The level after each rule is its default. A finding can be raised or lowered whe
 ### Secrets and tokens
 
 - No secrets in git, including Rails credentials, which git ignores. Secrets come from the environment the app is
-  deployed to. A self-hosted server can keep the OpenAI and Anthropic keys in its own Rails credentials instead;
+  deployed to. A self-hosted server can keep the OpenAI key in its own Rails credentials instead;
   `config/initializers/meeting_providers.rb` reads them once, from either. **Blocker**
 - Tokens are stored as digests, looked up by digest and shown once. They never go in the flash, logs, URLs or JSON.
   **Blocker**

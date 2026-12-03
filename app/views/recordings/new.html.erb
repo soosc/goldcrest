@@ -9,7 +9,7 @@
 <%= form_with model: @recording, class: "stack" do |form| %>
   <%= render "shared/errors", record: @recording %>
   <%= form.label :title %>
-  <%= form.text_field :title, value: (@recording.title unless @recording.title == Recording::DEFAULT_TITLE), maxlength: Recording::TITLE_LENGTH, placeholder: "Claude names it if you leave this blank" %>
+  <%= form.text_field :title, value: (@recording.title unless @recording.title == Recording::DEFAULT_TITLE), maxlength: Recording::TITLE_LENGTH, placeholder: "Named for you if you leave this blank" %>
   <%= form.label :microphone_audio, "Your microphone (WAV)" %>
   <%= form.file_field :microphone_audio, accept: ".wav,audio/wav" %>
   <%= form.label :meeting_audio, "Meeting audio (WAV)" %>

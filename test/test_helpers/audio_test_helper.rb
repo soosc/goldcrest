@@ -36,7 +36,7 @@ module AudioTestHelper
     end
   end
 
-  # Stands in for MeetingSummarizer.
+  # Stands in for OpenaiSummarizer.
   class FakeSummarizer
     attr_reader :calls
 

@@ -1,8 +1,16 @@
-# Turns a meeting transcript into notes with Claude: a title, a summary, decisions, action items and follow-ups.
-class MeetingSummarizer
-  BETAS = [ "server-side-fallback-2026-07-01" ].freeze
-  MAX_TOKENS = 16_000
+# Turns a meeting transcript into notes with OpenAI's Responses API: a title, a summary, decisions, action items and
+# follow-ups.
+class OpenaiSummarizer
+  include OpenaiApi
 
+  ENDPOINT = URI("https://api.openai.com/v1/responses").freeze
+  # The model's reasoning counts against this as well as the notes it writes.
+  MAX_OUTPUT_TOKENS = 32_000
+  # The answer comes back in one piece, after the model has reasoned about the whole meeting, which can take minutes.
+  READ_TIMEOUT = 10.minutes.to_i
+  REASONING_EFFORT = "medium".freeze
+
+  # Strict structured outputs need every property listed in required and additionalProperties false on every object.
   NULLABLE_STRING = { anyOf: [ { type: "string" }, { type: "null" } ] }.freeze
   SCHEMA = {
     type: "object",
@@ -45,26 +53,21 @@ class MeetingSummarizer
     was short or had little substance, keep the notes short to match.
   PROMPT
 
-  def initialize(api_key: Rails.configuration.x.anthropic_api_key, model: Rails.configuration.x.summary_model)
+  def initialize(api_key: Rails.configuration.x.openai_api_key, model: Rails.configuration.x.notes_model)
     @api_key = api_key
     @model = model
   end
 
   # Returns the notes as a hash with string keys, shaped like SCHEMA.
   def summarize(title:, held_at:, notes:, transcript:)
-    raise Recording::ProcessingError, "Set ANTHROPIC_API_KEY on the server so it can write meeting notes." if @api_key.blank?
+    raise Recording::ProcessingError, "Set OPENAI_API_KEY on the server so it can write meeting notes." if @api_key.blank?
 
-    message = request(prompt(title:, held_at:, notes:, transcript:))
-    raise Recording::ProcessingError, "Claude declined to summarize this meeting." if message.stop_reason == :refusal
-    raise Recording::ProcessingError, "The meeting notes ran past Claude's length limit." if message.stop_reason == :max_tokens
-
-    JSON.parse(message.content.select { |block| block.type == :text }.map(&:text).join)
-  rescue Anthropic::Errors::APIConnectionError, Anthropic::Errors::RateLimitError, Anthropic::Errors::InternalServerError => error
-    raise Recording::TransientError, "Claude is unavailable (#{error.class.name.demodulize})."
-  rescue Anthropic::Errors::APIStatusError => error
-    raise Recording::ProcessingError, "Claude couldn't write the notes (HTTP #{error.status}). Check the server's ANTHROPIC_API_KEY and ANTHROPIC_MODEL."
+    answer = parse(deliver(request_for(prompt(title:, held_at:, notes:, transcript:))), failure: "OpenAI couldn't write the notes", setting: "OPENAI_NOTES_MODEL")
+    JSON.parse(notes_from(answer))
+  rescue *NETWORK_ERRORS => error
+    raise Recording::TransientError, "Couldn't reach OpenAI (#{error.class})."
   rescue JSON::ParserError
-    raise Recording::TransientError, "Claude sent notes that weren't JSON."
+    raise Recording::TransientError, "OpenAI sent notes that weren't JSON."
   end
 
   private
@@ -85,21 +88,46 @@ class MeetingSummarizer
       PROMPT
     end
 
-    # Tests replace this, so they never reach the network. Streaming keeps a long meeting from hitting a request
-    # timeout; fallbacks let Anthropic retry on another model if the first one declines.
-    def request(prompt)
-      client.beta.messages.stream(
+    def request_for(prompt)
+      post(
         model: @model,
-        max_tokens: MAX_TOKENS,
-        betas: BETAS,
-        fallbacks: :default,
-        output_config: { effort: :medium, format: { type: :json_schema, schema: SCHEMA } },
-        system_: SYSTEM_PROMPT,
-        messages: [ { role: "user", content: prompt } ]
-      ).accumulated_message
+        # Meetings are private: don't keep the answer on OpenAI's side for later retrieval.
+        store: false,
+        max_output_tokens: MAX_OUTPUT_TOKENS,
+        reasoning: { effort: REASONING_EFFORT },
+        text: { format: { type: "json_schema", name: "meeting_notes", strict: true, schema: SCHEMA } },
+        input: [
+          { role: "developer", content: SYSTEM_PROMPT },
+          { role: "user", content: prompt }
+        ]
+      )
     end
 
-    def client
-      Anthropic::Client.new(api_key: @api_key, max_retries: 2)
+    # The notes' JSON text, from the message among the answer's output items.
+    def notes_from(answer)
+      parts = message_parts(answer)
+      raise Recording::ProcessingError, "OpenAI declined to summarize this meeting." if parts.any? { |part| part["type"] == "refusal" }
+
+      check_finished(answer)
+      parts.select { |part| part["type"] == "output_text" }.pluck("text").join
+    end
+
+    def message_parts(answer)
+      Array(answer["output"]).select { |item| item["type"] == "message" }.flat_map { |item| Array(item["content"]) }
+    end
+
+    # An answer cut short won't come out better next time, but one that failed partway might.
+    def check_finished(answer)
+      case answer["status"]
+      when "completed"
+        nil
+      when "incomplete"
+        reason = answer.dig("incomplete_details", "reason")
+        raise Recording::ProcessingError, "The meeting notes ran past OpenAI's length limit." if reason == "max_output_tokens"
+
+        raise Recording::ProcessingError, "OpenAI stopped writing the notes (#{reason || "no reason given"})."
+      else
+        raise Recording::TransientError, "OpenAI didn't finish the notes (status #{answer["status"] || "missing"})."
+      end
     end
 end

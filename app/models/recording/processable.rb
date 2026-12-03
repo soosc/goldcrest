@@ -15,7 +15,7 @@ module Recording::Processable
     end
 
     def summarizer
-      @summarizer ||= MeetingSummarizer.new
+      @summarizer ||= OpenaiSummarizer.new
     end
   end
 

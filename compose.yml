@@ -14,9 +14,8 @@ services:
       DB_HOST: postgres
       # Tests have their own Postgres (script/test-in-containers), so db:prepare doesn't make test databases here.
       SKIP_TEST_DATABASE: "true"
-      # Set these in your shell or a .env file (git ignores it) to transcribe and summarize recordings locally.
+      # Set this in your shell or a .env file (git ignores it) to transcribe and summarize recordings locally.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     # Each app on this machine has its own ports, picked when it was made, so several can run at once.
     ports:
       - "127.0.0.1:3000:3000"
