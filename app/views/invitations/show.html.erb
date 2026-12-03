@@ -1,0 +1,13 @@
+<% content_for :title, @user.joined? ? "New password" : "Join Goldcrest" %>
+
+<h1><%= @user.joined? ? "Choose a new password" : "Welcome to Goldcrest" %></h1>
+<p class="muted">For <%= @user.email_address %></p>
+
+<%= form_with model: @user, url: invitation_path(params[:token]), method: :patch, class: "stack" do |form| %>
+  <%= render "shared/errors", record: @user %>
+  <%= form.label :password, "Password (#{User::PASSWORD_LENGTH.min} or more characters)" %>
+  <%= form.password_field :password, required: true, autocomplete: "new-password", minlength: User::PASSWORD_LENGTH.min, maxlength: User::PASSWORD_LENGTH.max %>
+  <%= form.label :password_confirmation, "Password again" %>
+  <%= form.password_field :password_confirmation, required: true, autocomplete: "new-password", maxlength: User::PASSWORD_LENGTH.max %>
+  <%= form.submit @user.joined? ? "Save and sign in" : "Join" %>
+<% end %>

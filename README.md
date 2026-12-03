@@ -28,6 +28,16 @@ docker compose up -d --wait
 Open http://localhost:3000 and create the server's account. That first page only works until one account exists.
 Then go to **API tokens**, make a token, and paste it and the server's address into the desktop app.
 
+## People
+
+The server's first account is its admin. An admin adds everyone else from **People**: enter their email address, and
+the server shows a link to send them. The server doesn't send email, so pass the link on yourself. It lets them choose a
+password, works once and lasts seven days. Everyone sees only their own meetings.
+
+From the same page an admin can make or remove other admins, make a password link for someone who forgot theirs, and
+remove someone along with their meetings. A server always keeps at least one admin, and an admin can't change or remove
+their own account.
+
 ## Configuration
 
 Set these in the environment, or in a `.env` file when running locally. A server can keep the provider settings in

@@ -1,6 +1,10 @@
+# Someone who can sign in. The server's first account is its admin; admins add everyone else, who each see only their
+# own meetings.
 class User < ApplicationRecord
   EMAIL_LENGTH = 254
   PASSWORD_LENGTH = 12..72
+  MAX_USERS = 1_000
+  SETUP_LINK_LIFETIME = 7.days
 
   has_secure_password
   has_many :sessions, dependent: :destroy
@@ -9,16 +13,32 @@ class User < ApplicationRecord
 
   normalizes :email_address, with: ->(e) { e.strip.downcase }
 
-  validates :email_address, presence: true, length: { maximum: EMAIL_LENGTH },
+  validates :email_address, presence: true, length: { maximum: EMAIL_LENGTH }, uniqueness: true,
     format: { with: URI::MailTo::EMAIL_REGEXP, message: "must be an email address" }
   validates :password, length: { in: PASSWORD_LENGTH }, allow_nil: true
 
-  # Makes the server's first account. The table lock means two people setting up at once can't both get one; once an
-  # account exists this returns a user carrying an error instead.
-  def self.create_first(attributes)
+  # A link to choose a password: an invitation for someone who hasn't joined yet, or a reset for someone who has.
+  # Choosing a password changes its salt, which retires the link.
+  generates_token_for :password_setup, expires_in: SETUP_LINK_LIFETIME do
+    password_salt.last(10)
+  end
+
+  scope :admins, -> { where(admin: true) }
+  scope :by_email_address, -> { order(:email_address) }
+
+  # Runs the block with the users table locked against writes, for changes that depend on counting accounts: making
+  # the first one, staying under the cap, and never losing the last admin.
+  def self.exclusively(&)
     transaction do
       connection.execute("LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE")
-      user = new(attributes)
+      yield
+    end
+  end
+
+  # Makes the server's first account, its admin. Once an account exists this returns a user carrying an error instead.
+  def self.create_first(attributes)
+    exclusively do
+      user = new(attributes.merge(admin: true, joined_at: Time.current))
       if exists?
         user.errors.add(:base, "This server already has an account. Sign in instead.")
       elsif user.valid?
@@ -27,4 +47,58 @@ class User < ApplicationRecord
       user
     end
   end
+
+  # Adds someone to the server. Their password is random until they choose one from a setup link.
+  def self.invite(email_address)
+    exclusively do
+      user = new(email_address:, password: SecureRandom.base58(40))
+      if count >= MAX_USERS
+        user.errors.add(:base, "This server has #{MAX_USERS} people already. Remove someone first.")
+      elsif user.valid?
+        user.save!
+      end
+      user
+    end
+  end
+
+  def joined?
+    joined_at.present?
+  end
+
+  # Sets the password from a setup link, joining the server the first time, and signs out everywhere else.
+  def choose_password(password:, password_confirmation:)
+    transaction do
+      saved = update(password:, password_confirmation:, joined_at: joined_at || Time.current)
+      sessions.destroy_all if saved
+      saved
+    end
+  end
+
+  def change_role(admin:)
+    self.class.exclusively do
+      if !admin && last_admin?
+        errors.add(:base, "#{email_address} is the only admin. Make someone else an admin first.")
+        false
+      else
+        update!(admin:)
+      end
+    end
+  end
+
+  # Removes the account and everything in it.
+  def remove
+    self.class.exclusively do
+      if last_admin?
+        errors.add(:base, "#{email_address} is the only admin. Make someone else an admin first.")
+        false
+      else
+        destroy!
+      end
+    end
+  end
+
+  private
+    def last_admin?
+      admin? && self.class.admins.where.not(id:).none?
+    end
 end
