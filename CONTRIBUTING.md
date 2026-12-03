@@ -18,8 +18,8 @@ docker compose up -d --wait   # the app on http://localhost:3000
 docker compose run --rm app bin/rails console   # or any other command
 ```
 
-Transcribing and summarizing real recordings needs `OPENAI_API_KEY` and `ANTHROPIC_API_KEY`, in your shell or a
-`.env` file (git ignores it). The tests don't: they never call OpenAI or Anthropic.
+Transcribing and summarizing real recordings needs `OPENROUTER_API_KEY`, in your shell or a `.env` file (git
+ignores it). The tests don't: they never call OpenRouter.
 
 ## Making a change
 
