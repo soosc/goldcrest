@@ -70,4 +70,17 @@ class RecordingsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to recordings_path
     assert_empty TranscriptSegment.where(recording_id: recordings(:standup).id)
   end
+
+  test "the upload page points to the desktop app when Macs transcribe" do
+    with_transcription("desktop") do
+      get new_recording_path
+      assert_select "form input[type=file]", count: 0
+      assert_select "p", text: /desktop app/
+
+      assert_no_difference -> { Recording.count } do
+        post recordings_path, params: { recording: { microphone_audio: wav_upload([ 2, 1000 ]) } }
+      end
+      assert_response :unprocessable_content
+    end
+  end
 end

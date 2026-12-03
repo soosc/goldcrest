@@ -13,6 +13,9 @@ class Recording < ApplicationRecord
   # Each audio track and the speaker its words are credited to.
   TRACKS = { microphone_audio: "You", meeting_audio: "Others" }.freeze
   STATUSES = %w[ uploaded transcribing summarizing ready failed ].freeze
+  # Five hours of speech is a few thousand segments.
+  MAX_DESKTOP_SEGMENTS = 20_000
+  MAX_SEGMENT_MS = 1.day.in_milliseconds
 
   belongs_to :user
   has_one_attached :microphone_audio
@@ -28,9 +31,15 @@ class Recording < ApplicationRecord
   validates :notes, length: { maximum: NOTES_LENGTH }
   validates :draft_transcript, length: { maximum: DRAFT_TRANSCRIPT_LENGTH }
   validates :status, inclusion: { in: STATUSES }
-  validate :has_audio
+  validates :transcribed_on, inclusion: { in: ServerSetting::TRANSCRIPTION_LOCATIONS }
+  validate :has_audio, on: :create
   validate :audio_is_wav
+  validate :follows_transcription_settings, on: :create
   validate :under_recording_limit, on: :create
+
+  # Settles where a new recording is transcribed before validating, and takes the desktop app's transcript if the Mac
+  # transcribed it.
+  before_validation :follow_transcription_setting, on: :create
 
   # Runs after Active Storage's own commit callback has uploaded the audio, because config.load_defaults 8.1 runs
   # after-commit callbacks in the order they're defined and has_one_attached comes first.
@@ -50,8 +59,49 @@ class Recording < ApplicationRecord
     TRACKS.keys.map { |name| public_send(name) }.select(&:attached?)
   end
 
+  # The transcript the desktop app made on the Mac, as an array of hashes with speaker, starts_at_ms, ends_at_ms and
+  # text. The server keeps it only when it's set to transcribe on the desktop.
+  attr_writer :desktop_transcript
+
   private
+    def follow_transcription_setting
+      @settings = ServerSetting.current
+      self.transcribed_on = @settings.transcription_location
+      build_desktop_transcript if transcribed_on == "desktop" && readable_desktop_transcript?
+    end
+
+    def build_desktop_transcript
+      @desktop_transcript.each do |segment|
+        transcript_segments.build(
+          speaker: segment["speaker"],
+          starts_at_ms: Integer(segment["starts_at_ms"], exception: false)&.clamp(0, MAX_SEGMENT_MS),
+          ends_at_ms: Integer(segment["ends_at_ms"], exception: false)&.clamp(0, MAX_SEGMENT_MS),
+          text: segment["text"].to_s.squish
+        )
+      end
+    end
+
+    def readable_desktop_transcript?
+      @desktop_transcript.is_a?(Array) && @desktop_transcript.size <= MAX_DESKTOP_SEGMENTS && @desktop_transcript.all?(Hash)
+    end
+
+    # A server set to transcribe on the desktop needs the Mac's transcript, and turns away audio if the admin said Macs
+    # shouldn't send it. The desktop app reads these settings from the API before uploading.
+    def follows_transcription_settings
+      return unless transcribed_on == "desktop"
+
+      if @desktop_transcript.nil?
+        errors.add(:base, "This server transcribes meetings on people's Macs. Upload them from the Goldcrest desktop app.")
+      elsif !readable_desktop_transcript?
+        errors.add(:base, "Send the transcript as a list of at most #{MAX_DESKTOP_SEGMENTS} segments.")
+      end
+      errors.add(:base, "This server doesn't accept meeting audio. Send only the transcript.") if audio_tracks.any? && !@settings.accepts_audio?
+    end
+
+    # The server transcribes from the audio. A transcript from the Mac stands in for it when Macs transcribe.
     def has_audio
+      return if transcribed_on == "desktop"
+
       errors.add(:base, "Attach at least one audio track: microphone_audio or meeting_audio.") if audio_tracks.empty?
     end
 

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_030000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_040000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -80,7 +80,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_030000) do
     t.datetime "processed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "transcribed_on", default: "server", null: false
     t.index ["user_id", "created_at"], name: "index_recordings_on_user_id_and_created_at"
+  end
+
+  create_table "server_settings", force: :cascade do |t|
+    t.string "transcription_location", default: "server", null: false
+    t.boolean "desktop_uploads_audio", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.check_constraint "id = 1", name: "server_settings_single_row"
   end
 
   create_table "sessions", force: :cascade do |t|

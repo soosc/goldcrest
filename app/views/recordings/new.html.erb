@@ -6,15 +6,19 @@
   audio, or both.
 </p>
 
-<%= form_with model: @recording, class: "stack" do |form| %>
-  <%= render "shared/errors", record: @recording %>
-  <%= form.label :title %>
-  <%= form.text_field :title, value: (@recording.title unless @recording.title == Recording::DEFAULT_TITLE), maxlength: Recording::TITLE_LENGTH, placeholder: "Named for you if you leave this blank" %>
-  <%= form.label :microphone_audio, "Your microphone (WAV)" %>
-  <%= form.file_field :microphone_audio, accept: ".wav,audio/wav" %>
-  <%= form.label :meeting_audio, "Meeting audio (WAV)" %>
-  <%= form.file_field :meeting_audio, accept: ".wav,audio/wav" %>
-  <%= form.label :notes, "Your notes (optional)" %>
-  <%= form.text_area :notes, rows: 6, maxlength: Recording::NOTES_LENGTH %>
-  <%= form.submit "Upload" %>
+<% if ServerSetting.current.transcribe_on_desktop? %>
+  <p class="flash notice">This server transcribes meetings on people's Macs, so upload them from the Goldcrest desktop app.</p>
+<% else %>
+  <%= form_with model: @recording, class: "stack" do |form| %>
+    <%= render "shared/errors", record: @recording %>
+    <%= form.label :title %>
+    <%= form.text_field :title, value: (@recording.title unless @recording.title == Recording::DEFAULT_TITLE), maxlength: Recording::TITLE_LENGTH, placeholder: "Named for you if you leave this blank" %>
+    <%= form.label :microphone_audio, "Your microphone (WAV)" %>
+    <%= form.file_field :microphone_audio, accept: ".wav,audio/wav" %>
+    <%= form.label :meeting_audio, "Meeting audio (WAV)" %>
+    <%= form.file_field :meeting_audio, accept: ".wav,audio/wav" %>
+    <%= form.label :notes, "Your notes (optional)" %>
+    <%= form.text_area :notes, rows: 6, maxlength: Recording::NOTES_LENGTH %>
+    <%= form.submit "Upload" %>
+  <% end %>
 <% end %>

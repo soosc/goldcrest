@@ -1,6 +1,7 @@
 json.id recording.id
 json.title recording.title
 json.status recording.status
+json.transcribed_on recording.transcribed_on
 json.started_at recording.started_at
 json.created_at recording.created_at
 json.processed_at recording.processed_at

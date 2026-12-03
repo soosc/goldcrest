@@ -37,6 +37,19 @@ From the same page an admin can make or remove other admins, make a password lin
 remove someone along with their meetings. A server always keeps at least one admin, and an admin can't change or remove
 their own account.
 
+## Where meetings are transcribed
+
+An admin chooses this on the **Settings** page, for everyone on the server:
+
+- **On this server** (the default): the desktop app uploads the audio, and the server transcribes it through OpenRouter.
+- **On each person's Mac**: the desktop app transcribes with its built-in Whisper model and uploads the transcript, so
+  audio never goes to OpenRouter. Transcripts are less accurate, and the web page's upload form is turned off. A second
+  setting decides whether the Mac uploads the audio as well; when it's off, the server turns audio away.
+
+The desktop app reads both settings from `GET /api/v1/settings` before it uploads. Each recording remembers where it was
+transcribed. A recording the server transcribed before the switch keeps its transcript when it's tried again, and its
+audio isn't sent out again.
+
 ## Configuration
 
 Set these in the environment, or in a `.env` file when running locally. A server can keep the provider settings in
@@ -68,20 +81,24 @@ Every request sends an API token as `Authorization: Bearer goldcrest_...`.
 | Request | What it does |
 | --- | --- |
 | `GET /api/v1/account` | Checks the token and returns the account's email address. |
+| `GET /api/v1/settings` | Says where to transcribe (`transcription_location`: `server` or `desktop`) and whether to upload audio (`desktop_uploads_audio`). |
 | `GET /api/v1/recordings?limit=25` | Lists the newest recordings, up to 100 at a time. |
 | `GET /api/v1/recordings/:id` | Returns one recording's status, notes, action items and transcript. |
 | `POST /api/v1/recordings` | Uploads a meeting as multipart form data (fields below). |
 
 Upload fields:
 
-- `microphone_audio` and/or `meeting_audio`: 16-bit mono PCM WAV, up to 600 MB each.
+- `microphone_audio` and/or `meeting_audio`: 16-bit mono PCM WAV, up to 600 MB each. Required when the server
+  transcribes; optional or refused when Macs do, as `GET /api/v1/settings` says.
+- `transcript_segments`: when Macs transcribe, the transcript as a JSON array of
+  `{"speaker": "You" or "Others", "starts_at_ms", "ends_at_ms", "text"}`, up to 20,000 segments.
 - `title`: optional. If you leave it out, the notes model names the meeting.
 - `started_at`: optional, ISO 8601.
 - `notes`: optional notes you took during the meeting.
 - `draft_transcript`: optional. The desktop app's own on-device transcript.
 
-The upload returns `201` with the recording. Its `status` goes from `uploaded` to `transcribing`, then `summarizing`,
-then `ready` or `failed`.
+The upload returns `201` with the recording. Its `status` goes from `uploaded` to `transcribing` (skipped when the Mac
+transcribed it), then `summarizing`, then `ready` or `failed`. `transcribed_on` says which: `server` or `desktop`.
 
 ## Tests and checks
 

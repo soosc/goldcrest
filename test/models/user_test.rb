@@ -100,15 +100,4 @@ class UserTest < ActiveSupport::TestCase
     assert admin.change_role(admin: false)
     assert_not users(:two).remove
   end
-
-  private
-    def stub_const(klass, name, value)
-      original = klass.const_get(name)
-      klass.send(:remove_const, name)
-      klass.const_set(name, value)
-      yield
-    ensure
-      klass.send(:remove_const, name)
-      klass.const_set(name, original)
-    end
 end

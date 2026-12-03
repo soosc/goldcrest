@@ -20,9 +20,11 @@ module Recording::Processable
   end
 
   def process!
-    update!(status: "transcribing", failure_message: nil)
-    replace_transcript(transcribe)
-    raise Recording::ProcessingError, "No speech was found in the audio." if transcript_segments.empty?
+    if transcribe_here?
+      update!(status: "transcribing", failure_message: nil)
+      replace_transcript(transcribe)
+    end
+    raise Recording::ProcessingError, missing_transcript_message if transcript_segments.empty?
 
     update!(status: "summarizing")
     apply_notes(self.class.summarizer.summarize(title:, held_at:, notes:, transcript: transcript_text))
@@ -47,6 +49,20 @@ module Recording::Processable
   end
 
   private
+    # The desktop app sends its own transcript when Macs transcribe. A recording the server transcribed before an admin
+    # moved transcription to the desktop keeps the transcript it has: its audio doesn't go out to be transcribed again.
+    def transcribe_here?
+      transcribed_on == "server" && !ServerSetting.current.transcribe_on_desktop?
+    end
+
+    def missing_transcript_message
+      if transcribed_on == "server" && !transcribe_here?
+        "This server now transcribes meetings on people's Macs, so it won't send this recording's audio out to be transcribed."
+      else
+        "No speech was found in the meeting."
+      end
+    end
+
     def transcribe
       Recording::TRACKS.flat_map { |name, speaker| transcribe_track(name, speaker) }.sort_by { |segment| segment[:starts_at_ms] }
     end
