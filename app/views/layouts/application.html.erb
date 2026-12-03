@@ -31,6 +31,7 @@
           <%= link_to "Meetings", recordings_path %>
           <%= link_to "Upload", new_recording_path %>
           <%= link_to "API tokens", api_tokens_path %>
+          <%= link_to "People", users_path if Current.user.admin? %>
           <%= button_to "Sign out", session_path, method: :delete, class: "link-button" %>
         </nav>
       <% end %>

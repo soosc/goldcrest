@@ -1,0 +1,12 @@
+<% content_for :title, "Link for #{@user.email_address}" %>
+
+<h1><%= @user.joined? ? "Password link" : "Invite link" %> for <%= @user.email_address %></h1>
+<p>
+  Send this to <%= @user.email_address %>. It lets them choose a password and sign in. It works once, for
+  <%= distance_of_time_in_words(User::SETUP_LINK_LIFETIME) %>, and won't be shown again.
+  <% if @user.joined? %>Their current password stops working once they choose a new one.<% end %>
+</p>
+
+<pre class="token"><%= @link %></pre>
+
+<p><%= link_to "Done", users_path, class: "button" %></p>

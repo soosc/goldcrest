@@ -65,3 +65,5 @@ form.button_to { display: inline; }
 .tokens { width: 100%; border-collapse: collapse; }
 .tokens th, .tokens td { text-align: left; padding: .4rem; border-bottom: 1px solid var(--line); }
 .token { padding: 1rem; background: var(--surface); border-radius: 6px; overflow-x: auto; user-select: all; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: flex-end; }
+input[type=email] { min-width: 16rem; }

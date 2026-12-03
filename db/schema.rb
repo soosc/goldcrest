@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_02_024552) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_030000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -108,6 +108,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_024552) do
     t.string "password_digest", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "admin", default: false, null: false
+    t.datetime "joined_at"
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
   end
 

@@ -3,6 +3,10 @@ Rails.application.routes.draw do
   resource :setup, only: %i[ new create ]
   resources :passwords, param: :token
   resources :api_tokens, only: %i[ index create destroy ]
+  resources :users, only: %i[ index create update destroy ] do
+    resource :setup_link, only: :create, module: :users
+  end
+  resources :invitations, only: %i[ show update ], param: :token
   resources :recordings, only: %i[ index show new create destroy ] do
     resource :processing, only: :create, module: :recordings
   end
