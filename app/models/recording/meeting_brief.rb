@@ -8,7 +8,7 @@ class Recording::MeetingBrief
 
   attr_accessor :user, :title, :attendee_names
 
-  validates :title, presence: true, length: { maximum: Recording::TITLE_LENGTH }
+  validate :valid_title
   validate :valid_attendee_names
 
   def meetings
@@ -45,5 +45,11 @@ class Recording::MeetingBrief
         attendee_names.all? { |name| name.is_a?(String) && name.size <= Recording::CalendarAttendees::NAME_LENGTH && name.exclude?("\0") }
 
       errors.add(:attendee_names, "must be a list of calendar display names")
+    end
+
+    def valid_title
+      return if title.is_a?(String) && title.size <= Recording::TITLE_LENGTH && title.exclude?("\0") && title.squish.present?
+
+      errors.add(:title, "must be a meeting title of up to #{Recording::TITLE_LENGTH} characters")
     end
 end

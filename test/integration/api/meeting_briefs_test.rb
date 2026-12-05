@@ -45,4 +45,11 @@ class Api::MeetingBriefsTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_content
   end
+
+  test "rejects titles that cannot be used for matching" do
+    [ 42, "Review\0sync", "  " ].each do |title|
+      post api_v1_meeting_brief_path, params: { title: }, headers: api_headers, as: :json
+      assert_response :unprocessable_content
+    end
+  end
 end
