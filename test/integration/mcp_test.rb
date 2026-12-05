@@ -65,6 +65,11 @@ class McpTest < ActionDispatch::IntegrationTest
 
     transcript = tool("get_meeting", id: recordings(:standup).id, include_transcript: true).dig("meeting", "transcript")
     assert_equal "[00:00] You: Let's ship the upload endpoint this week.\n[00:12] Others: Agreed, I'll write the desktop client by Friday.", transcript
+
+    recordings(:standup).update!(calendar_attendees: [ { "name" => "Sam", "current_user" => true }, { "name" => "Priya", "current_user" => false } ])
+    meeting = tool("get_meeting", id: recordings(:standup).id, include_transcript: true)["meeting"]
+    assert_equal %w[ Sam Priya ], meeting["attendees"]
+    assert_match(/\A\[00:00\] Sam \(you\): .*\n\[00:12\] Priya \(invited\): /, meeting["transcript"])
   end
 
   test "another user's meeting isn't found" do
