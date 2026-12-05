@@ -100,6 +100,11 @@ Every request sends an API token as `Authorization: Bearer goldcrest_...`, excep
 | `GET /api/v1/recordings?limit=25` | Lists the newest recordings, up to 100 at a time. |
 | `GET /api/v1/recordings/:id` | Returns one recording's status, notes, action items and transcript. |
 | `POST /api/v1/recordings` | Uploads a meeting as multipart form data (fields below). |
+| `POST /api/v1/meeting_brief` | Finds up to five recent meetings for pre-meeting preparation. |
+
+The brief endpoint takes a JSON object with a `title` and optional `attendee_names` containing the upcoming
+meeting's guests. It returns short summaries and open action items from the signed-in user's completed meetings
+in the last 90 days. It matches guest display names when available and the meeting title otherwise.
 
 Upload fields:
 

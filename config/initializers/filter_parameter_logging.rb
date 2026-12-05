@@ -6,5 +6,5 @@
 Rails.application.config.filter_parameters += [
   :passw, :email, :secret, :token, :_key, :crypt, :salt, :certificate, :otp, :ssn, :cvv, :cvc,
   # What people said and wrote in their meetings. It's private, and a draft transcript can run to hundreds of kilobytes.
-  :notes, :draft_transcript, :calendar_attendees, :title
+  :notes, :draft_transcript, :calendar_attendees, :attendee_names, :title
 ]
