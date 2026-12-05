@@ -130,7 +130,8 @@ class Mcp::Tools
         # The notes written around what the user typed, as the text they edit: "# " starts a heading, "- " a point.
         notes: recording.enhanced_notes_text.presence,
         template: recording.template_name,
-        typed_notes: recording.notes
+        typed_notes: recording.notes,
+        attendees: recording.attendee_names
       )
       meeting[:transcript] = transcript(recording) if arguments["include_transcript"] == true
       { meeting: }
@@ -180,8 +181,11 @@ class Mcp::Tools
     end
 
     def transcript(recording)
+      labels = recording.speaker_labels
       segments = recording.transcript_segments.limit(MAX_TRANSCRIPT_SEGMENTS)
-      segments.map { |segment| "[#{TranscriptSegment.timestamp(segment.starts_at_ms)}] #{segment.speaker}: #{segment.text}" }.join("\n")
+      segments.map do |segment|
+        "[#{TranscriptSegment.timestamp(segment.starts_at_ms)}] #{labels.fetch(segment.speaker, segment.speaker)}: #{segment.text}"
+      end.join("\n")
     end
 
     # Where a search matched: the first of the title, summary, typed notes or a transcript line to contain the query,

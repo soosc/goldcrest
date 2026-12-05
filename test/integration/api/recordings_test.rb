@@ -119,6 +119,36 @@ class Api::RecordingsTest < ActionDispatch::IntegrationTest
     assert_includes response.parsed_body["details"].join, "audio track"
   end
 
+  test "calendar metadata adds labels while preserving track identifiers" do
+    ServerSetting.current.update!(transcription_location: "desktop", desktop_uploads_audio: false)
+    attendees = [ { name: "Priya", current_user: true }, { name: "Alex", current_user: false } ]
+    segments = %w[ You Others ].map { |speaker| { speaker:, starts_at_ms: 0, ends_at_ms: 200, text: "Hello" } }
+
+    post api_v1_recordings_path, params: {
+      title: "Weekly check-in", calendar_attendees: attendees.to_json, transcript_segments: segments.to_json
+    }, headers: api_headers
+
+    assert_response :created
+    recording = response.parsed_body.fetch("recording")
+    assert_equal "Weekly check-in", recording["title"]
+    assert_equal %w[ Priya Alex ], recording["calendar_attendees"]
+    assert_equal [ [ "You", "Priya (you)" ], [ "Others", "Alex (invited)" ] ], recording["transcript"].pluck("speaker", "speaker_label")
+    assert_includes users(:one).recordings.find(recording["id"]).transcript_text, "Priya (you): Hello"
+    assert_includes users(:one).recordings.find(recording["id"]).transcript_text, "Alex (invited): Hello"
+  end
+
+  test "rejects malformed calendar metadata and enforces attendee limits" do
+    post api_v1_recordings_path, params: { calendar_attendees: "{" }, headers: api_headers
+    assert_response :bad_request
+
+    [ { name: "Not an array" }, [ { name: "A" * 201, current_user: false } ],
+      [ { name: "Alex", current_user: "false" } ], Array.new(101, { name: nil, current_user: false }) ].each do |attendees|
+      post api_v1_recordings_path, params: { calendar_attendees: attendees.to_json }, headers: api_headers
+      assert_response :unprocessable_content
+      assert_includes response.parsed_body.fetch("details").join, "Calendar attendees"
+    end
+  end
+
   test "an upload can't pick its owner or status" do
     post api_v1_recordings_path, params: { user_id: users(:two).id, status: "ready", microphone_audio: wav_upload([ 2, 1000 ]) }, headers: api_headers
 

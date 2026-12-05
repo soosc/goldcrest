@@ -107,6 +107,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_190000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "transcribed_on", default: "server", null: false
+    t.jsonb "calendar_attendees", default: [], null: false
     t.jsonb "notes_typed_at_ms", default: [], null: false
     t.jsonb "enhanced_notes", default: [], null: false
     t.datetime "enhanced_notes_edited_at"

@@ -21,6 +21,7 @@ class Api::V1::RecordingsController < Api::V1::BaseController
   def create
     @recording = Current.user.recordings.new(recording_params)
     @recording.template_key = params[:template].to_s if params.key?(:template)
+    @recording.calendar_attendees = json_param(:calendar_attendees) if params.key?(:calendar_attendees)
     @recording.desktop_transcript = json_param(:transcript_segments) if params.key?(:transcript_segments)
     @recording.notes_typed_at_ms = typed_at_times if params.key?(:notes_typed_at_ms)
 
