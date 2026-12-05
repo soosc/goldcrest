@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_050000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_150100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -98,6 +98,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_050000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "transcribed_on", default: "server", null: false
+    t.index ["created_at"], name: "index_recordings_on_created_at"
     t.index ["user_id", "created_at"], name: "index_recordings_on_user_id_and_created_at"
   end
 
@@ -106,7 +107,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_050000) do
     t.boolean "desktop_uploads_audio", default: true, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "retention_days"
     t.check_constraint "id = 1", name: "server_settings_single_row"
+    t.check_constraint "retention_days >= 1 AND retention_days <= 3650", name: "server_settings_retention_interval"
   end
 
   create_table "sessions", force: :cascade do |t|
@@ -136,7 +139,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_050000) do
     t.datetime "updated_at", null: false
     t.boolean "admin", default: false, null: false
     t.datetime "joined_at"
+    t.string "oidc_issuer"
+    t.string "oidc_subject"
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
+    t.index ["oidc_issuer", "oidc_subject"], name: "index_users_on_oidc_issuer_and_oidc_subject", unique: true
+    t.check_constraint "(oidc_issuer IS NULL) = (oidc_subject IS NULL)", name: "users_complete_oidc_identity"
   end
 
   add_foreign_key "action_items", "recordings"

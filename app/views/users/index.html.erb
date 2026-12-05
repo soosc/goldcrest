@@ -22,6 +22,9 @@
         <td><%= user.admin? ? "Admin" : "Member" %></td>
         <td><%= user.joined? ? l(user.joined_at.to_date, format: :long) : tag.span("Invited", class: "muted") %></td>
         <td class="actions">
+          <% if Rails.configuration.x.oidc_issuer.present? %>
+            <%= link_to user.oidc_issuer == Rails.configuration.x.oidc_issuer ? "Edit SSO" : "Link SSO", edit_user_oidc_identity_path(user) %>
+          <% end %>
           <% unless user == Current.user %>
             <%= button_to user.joined? ? "Password link" : "New invite link", user_setup_link_path(user), class: "link-button", form: { data: { turbo: false } } %>
             <%= button_to user.admin? ? "Remove admin" : "Make admin", user, method: :patch, params: { user: { admin: !user.admin? } }, class: "link-button" %>

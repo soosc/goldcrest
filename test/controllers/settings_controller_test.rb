@@ -34,4 +34,20 @@ class SettingsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_content
   end
+
+  test "an admin can set and clear retention" do
+    sign_in_as users(:one)
+
+    patch settings_path, params: { server_setting: { retention_days: "30" } }
+    assert_redirected_to settings_path
+    assert_equal 30, ServerSetting.current.retention_days
+
+    patch settings_path, params: { server_setting: { retention_days: "0" } }
+    assert_response :unprocessable_content
+    assert_equal 30, ServerSetting.current.retention_days
+
+    patch settings_path, params: { server_setting: { retention_days: "" } }
+    assert_redirected_to settings_path
+    assert_nil ServerSetting.current.retention_days
+  end
 end

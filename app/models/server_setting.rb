@@ -2,8 +2,10 @@
 # it's read.
 class ServerSetting < ApplicationRecord
   TRANSCRIPTION_LOCATIONS = %w[ server desktop ].freeze
+  RETENTION_INTERVAL = 1..3650
 
   validates :transcription_location, inclusion: { in: TRANSCRIPTION_LOCATIONS }
+  validates :retention_days, numericality: { only_integer: true, in: RETENTION_INTERVAL }, allow_nil: true
 
   def self.current
     create_or_find_by!(id: 1)

@@ -75,13 +75,21 @@ class DeviceAuthorization < ApplicationRecord
   # Makes the approved account's API token, the first time it's asked for. Returns the token, which carries errors if
   # the account has as many as it may, or nil if this request can't give one.
   def redeem
-    with_lock do
-      next unless state == :approved
+    account = user
+    return unless account
 
-      api_token = user.api_tokens.new(name: client_name)
-      update!(redeemed_at: Time.current) if api_token.save
-      api_token
+    # Identity changes revoke this request and its tokens under the account lock.
+    account.with_lock do
+      with_lock do
+        next unless state == :approved && user_id == account.id
+
+        api_token = account.api_tokens.new(name: client_name)
+        update!(redeemed_at: Time.current) if api_token.save
+        api_token
+      end
     end
+  rescue ActiveRecord::RecordNotFound
+    nil
   end
 
   private

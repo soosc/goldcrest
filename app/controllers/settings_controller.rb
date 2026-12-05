@@ -8,7 +8,7 @@ class SettingsController < ApplicationController
   end
 
   def update
-    if @settings.update(params.expect(server_setting: %i[ transcription_location desktop_uploads_audio ]))
+    if @settings.update(params.expect(server_setting: %i[ transcription_location desktop_uploads_audio retention_days ]))
       redirect_to settings_path, notice: "Saved. Desktop apps pick up the change before their next upload.", status: :see_other
     else
       render :show, status: :unprocessable_content

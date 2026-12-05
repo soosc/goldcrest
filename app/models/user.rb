@@ -5,10 +5,12 @@ class User < ApplicationRecord
   PASSWORD_LENGTH = 12..72
   MAX_USERS = 1_000
   SETUP_LINK_LIFETIME = 7.days
+  OIDC_SUBJECT_LENGTH = 255
 
   has_secure_password
   has_many :sessions, dependent: :destroy
   has_many :api_tokens, dependent: :destroy
+  has_many :device_authorizations, dependent: :destroy
   has_many :recordings, dependent: :destroy
 
   normalizes :email_address, with: ->(e) { e.strip.downcase }
@@ -16,6 +18,9 @@ class User < ApplicationRecord
   validates :email_address, presence: true, length: { maximum: EMAIL_LENGTH }, uniqueness: true,
     format: { with: URI::MailTo::EMAIL_REGEXP, message: "must be an email address" }
   validates :password, length: { in: PASSWORD_LENGTH }, allow_nil: true
+  validates :oidc_subject, allow_nil: true, uniqueness: { scope: :oidc_issuer },
+    length: { maximum: OIDC_SUBJECT_LENGTH }, format: { with: /\A[\x21-\x7e]+\z/ }
+  validates :oidc_issuer, presence: true, length: { maximum: 2048 }, if: :oidc_subject?
 
   # A link to choose a password: an invitation for someone who hasn't joined yet, or a reset for someone who has.
   # Choosing a password changes its salt, which retires the link.
@@ -63,6 +68,25 @@ class User < ApplicationRecord
 
   def joined?
     joined_at.present?
+  end
+
+  # Retire prior sessions and desktop credentials when the identity they may belong to changes.
+  def set_oidc_identity(issuer:, subject:)
+    with_lock do
+      was_linked = oidc_subject?
+      assign_attributes(oidc_issuer: issuer, oidc_subject: subject)
+      changed = will_save_change_to_oidc_subject? || will_save_change_to_oidc_issuer?
+      saved = save
+      if saved && changed && was_linked
+        sessions.destroy_all
+        api_tokens.destroy_all
+        device_authorizations.destroy_all
+      end
+      saved
+    end
+  rescue ActiveRecord::RecordNotUnique
+    errors.add(:oidc_subject, :taken)
+    false
   end
 
   # Sets the password from a setup link, joining the server the first time, and signs out everywhere else.
