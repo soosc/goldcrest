@@ -12,6 +12,6 @@
 <% else %>
   <%= button_to "Connect Google Calendar", "/auth/google", form: { data: { turbo: false } } %>
   <% if (domain = Rails.configuration.x.google_workspace_domain) %>
-    <p class="hint">Use your <%= domain %> account.</p>
+    <p class="muted">Use your <%= domain %> account.</p>
   <% end %>
 <% end %>
