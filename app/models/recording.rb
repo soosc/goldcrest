@@ -37,16 +37,20 @@ class Recording < ApplicationRecord
   validates :draft_transcript, length: { maximum: DRAFT_TRANSCRIPT_LENGTH }
   validates :notes_typed_at_ms, length: { maximum: MAX_NOTE_LINES }
   validates :enhanced_notes, length: { maximum: NoteBlock::MAX_BLOCKS }
+  validates :template_name, length: { maximum: NoteTemplate::NAME_LENGTH }
+  validates :template_sections, length: { maximum: NoteTemplate::SECTIONS_LENGTH }
   validates :status, inclusion: { in: STATUSES }
   validates :transcribed_on, inclusion: { in: ServerSetting::TRANSCRIPTION_LOCATIONS }
   validate :has_audio, on: :create
   validate :audio_is_wav
   validate :follows_transcription_settings, on: :create
   validate :under_recording_limit, on: :create
+  validate :template_is_usable, on: :create
 
   # Settles where a new recording is transcribed before validating, and takes the desktop app's transcript if the Mac
   # transcribed it.
   before_validation :follow_transcription_setting, on: :create
+  before_validation :copy_template, on: :create
 
   # Runs after Active Storage's own commit callback has uploaded the audio, because config.load_defaults 8.1 runs
   # after-commit callbacks in the order they're defined and has_one_attached comes first.
@@ -94,6 +98,15 @@ class Recording < ApplicationRecord
       typed_at = notes_typed_at_ms[index]
       typed_at && line.present? ? "[#{TranscriptSegment.timestamp(typed_at)}] #{line}" : line
     end.join("\n")
+  end
+
+  # The template to write the notes with: a key from NoteTemplate.for, or "" for none. Left nil, the owner's default.
+  attr_accessor :template_key
+
+  # Copies a template onto the recording, or clears it for nil.
+  def template=(template)
+    self.template_name = template&.name
+    self.template_sections = template&.sections
   end
 
   # The transcript the desktop app made on the Mac, as an array of hashes with speaker, starts_at_ms, ends_at_ms and
@@ -158,6 +171,17 @@ class Recording < ApplicationRecord
 
       User.where(id: user_id).lock.pick(:id)
       errors.add(:base, "You have #{MAX_PER_USER} recordings already. Delete some before uploading more.") if user.recordings.count >= MAX_PER_USER
+    end
+
+    def copy_template
+      key = template_key.nil? ? user&.default_template_key : template_key
+      @template = NoteTemplate.for(user, key) if user && key.present?
+      self.template = @template
+    end
+
+    # A default that no longer exists falls back to no template, but a template asked for by name has to exist.
+    def template_is_usable
+      errors.add(:base, "Choose a template you can use, or none.") if template_key.present? && @template.nil?
     end
 
     def process_later

@@ -28,7 +28,7 @@ module Recording::Processable
     raise Recording::ProcessingError, missing_transcript_message if transcript_segments.empty?
 
     update!(status: "summarizing")
-    apply_notes(self.class.summarizer.summarize(title:, held_at:, notes: timed_notes, transcript: transcript_text))
+    apply_notes(self.class.summarizer.summarize(title:, held_at:, notes: timed_notes, transcript: transcript_text, template: template_outline))
   end
 
   # Queues a failed recording again, for when the failure was something since fixed, such as a missing API key. The lock
@@ -41,11 +41,15 @@ module Recording::Processable
     retried.present?
   end
 
-  # Queues a finished recording to have its notes written again, from the same transcript and typed notes. It replaces
-  # any edits to the enhanced notes. The lock makes a double click queue it once.
-  def rewrite_notes
+  # Queues a finished recording to have its notes written again, from the same transcript and typed notes, with another
+  # template if one is given (nil for none). It replaces any edits to the enhanced notes. The lock makes a double click
+  # queue it once.
+  def rewrite_notes(template: :unchanged)
     rewriting = with_lock do
-      update!(status: "summarizing", failure_message: nil) if status == "ready"
+      next unless status == "ready"
+
+      self.template = template unless template == :unchanged
+      update!(status: "summarizing", failure_message: nil)
     end
     ProcessRecordingJob.perform_later(self, transcribe: false) if rewriting
     rewriting.present?
@@ -132,9 +136,15 @@ module Recording::Processable
       suggestion.to_s.squish.truncate(Recording::TITLE_LENGTH)
     end
 
-    # Notes written around the typed ones. With nothing typed there's nothing to build on, whatever the model sent.
+    # The template the notes follow, for the notes model, or nil.
+    def template_outline
+      { name: template_name, sections: template_sections } if template_sections.present?
+    end
+
+    # Notes written around the typed ones and the template's outline. With neither there's nothing to build on, whatever
+    # the model sent.
     def enhanced(blocks)
-      return [] if notes.blank?
+      return [] if notes.blank? && template_sections.blank?
 
       Array(blocks).filter_map { |block| NoteBlock.from_model(block) }.first(NoteBlock::MAX_BLOCKS).map(&:to_h)
     end

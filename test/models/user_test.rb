@@ -100,4 +100,14 @@ class UserTest < ActiveSupport::TestCase
     assert admin.change_role(admin: false)
     assert_not users(:two).remove
   end
+
+  test "the default template has to be one the person can use" do
+    user = users(:one)
+
+    assert user.update(default_template_key: note_templates(:sales).key)
+    assert_equal note_templates(:sales), user.default_template
+    assert_not user.update(default_template_key: note_templates(:two_private).key)
+    assert user.update(default_template_key: nil)
+    assert_nil user.default_template
+  end
 end

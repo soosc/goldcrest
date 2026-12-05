@@ -50,6 +50,19 @@ From the same page an admin can make or remove other admins, make a password lin
 remove someone along with their meetings. A server always keeps at least one admin, and an admin can't change or remove
 their own account.
 
+## Templates
+
+A template sets the outline of a meeting's notes: one section per line, with optional guidance after a colon, such as
+`Problems: what's hard for them now, in their own words`. The notes model writes each section from the transcript,
+and puts what you typed under the section it fits. With a template, a meeting gets these notes even if you typed
+nothing.
+
+Goldcrest has built-in templates for one-on-ones, standups, customer calls, job interviews and planning. On
+**Templates**, anyone can save their own and choose the one their meetings use unless they pick another; an admin can
+also save templates for everyone on the server. Pick a template when you upload, or write a meeting's notes again with a
+different one. Each meeting keeps a copy of its template, so editing or deleting a template doesn't change the meetings
+written with it.
+
 ## Where meetings are transcribed
 
 An admin chooses this on the **Settings** page, for everyone on the server:
@@ -110,8 +123,9 @@ Every request sends an API token as `Authorization: Bearer goldcrest_...`, excep
 | --- | --- |
 | `GET /api/v1/account` | Checks the token and returns the account's email address. |
 | `GET /api/v1/settings` | Says where to transcribe (`transcription_location`: `server` or `desktop`) and whether to upload audio (`desktop_uploads_audio`). |
+| `GET /api/v1/templates` | Lists the templates the account can use, each with a `key`, `name`, `kind` (`built_in`, `server` or `personal`) and `sections` (`heading` and `guidance`), and says which is the `default`. |
 | `GET /api/v1/recordings?limit=25` | Lists the newest recordings, up to 100 at a time. |
-| `GET /api/v1/recordings/:id` | Returns one recording's status, notes, action items and transcript. `notes` is what was typed; `enhanced_notes` is the notes written around it, as blocks with `style` (`heading`, `point` or `paragraph`), `depth` (0–2), `text`, `from_notes` (whether the words are the person's own) and `transcript_at_ms` (the moments it draws on). |
+| `GET /api/v1/recordings/:id` | Returns one recording's status, notes, action items and transcript. `template_name` is the template its notes follow; `notes` is what was typed; `enhanced_notes` is the notes written around it, as blocks with `style` (`heading`, `point` or `paragraph`), `depth` (0–2), `text`, `from_notes` (whether the words are the person's own) and `transcript_at_ms` (the moments it draws on). |
 | `POST /api/v1/recordings` | Uploads a meeting as multipart form data (fields below). |
 
 Upload fields:
@@ -122,6 +136,8 @@ Upload fields:
   `{"speaker": "You" or "Others", "starts_at_ms", "ends_at_ms", "text"}`, up to 20,000 segments.
 - `title`: optional. If you leave it out, the notes model names the meeting.
 - `started_at`: optional, ISO 8601.
+- `template`: optional, a template's `key` from `GET /api/v1/templates`, or empty for none. Left out, the account's
+  default template is used.
 - `notes`: optional notes you typed during the meeting.
 - `notes_typed_at_ms`: optional, a JSON array with one entry for each line of `notes` (split at `\n`): the milliseconds
   into the meeting when that line was typed, or `null` when it isn't known.

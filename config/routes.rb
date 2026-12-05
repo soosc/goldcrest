@@ -8,6 +8,8 @@ Rails.application.routes.draw do
   end
   resources :invitations, only: %i[ show update ], param: :token
   resource :settings, only: %i[ show update ]
+  resources :note_templates, path: "templates", except: :show
+  resource :default_template, only: :update
   resource :device_approval, only: %i[ show create destroy ], path: "device"
   resources :recordings, only: %i[ index show new create destroy ] do
     resource :processing, only: :create, module: :recordings
@@ -19,6 +21,7 @@ Rails.application.routes.draw do
     namespace :v1 do
       resource :account, only: :show
       resource :settings, only: :show
+      resources :templates, only: :index
       resources :device_authorizations, only: :create
       resource :device_token, only: :create
       resources :recordings, only: %i[ index show create ] do

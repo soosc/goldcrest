@@ -1,5 +1,6 @@
 json.recording do
   json.partial! "api/v1/recordings/recording", recording: @recording
+  json.template_name @recording.template_name
   json.notes @recording.notes
   json.enhanced_notes @recording.note_blocks do |block|
     json.style block.style

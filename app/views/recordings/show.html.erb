@@ -8,12 +8,20 @@
 <div class="page-heading">
   <div>
     <h1><%= @recording.title %></h1>
-    <p class="muted"><%= l @recording.held_at, format: :long %> · <%= render "recordings/status", recording: @recording %></p>
+    <p class="muted">
+      <%= l @recording.held_at, format: :long %>
+      <%= "· #{@recording.template_name}" if @recording.template_name %>
+      · <%= render "recordings/status", recording: @recording %>
+    </p>
   </div>
   <div class="actions">
     <% if @recording.status == "ready" %>
-      <%= button_to "Write notes again", recording_rewrite_path(@recording), class: "button",
-            form: { data: { turbo_confirm: ("This replaces your edits to the notes. Write them again?" if @recording.enhanced_notes_edited_at) } } %>
+      <%= form_with url: recording_rewrite_path(@recording), class: "inline-form rewrite",
+            data: { turbo_confirm: ("This replaces your edits to the notes. Write them again?" if @recording.enhanced_notes_edited_at) } do |form| %>
+        <%= form.label :template, "Template", class: "visually-hidden" %>
+        <%= form.select :template, options_for_select([ [ "Same template", "same" ], [ "No template", "" ] ]) + template_options(Current.user) %>
+        <%= form.submit "Write notes again", class: "button" %>
+      <% end %>
     <% end %>
     <%= button_to "Delete", @recording, method: :delete, class: "button danger", form: { data: { turbo_confirm: "Delete this meeting and its recording?" } } %>
   </div>

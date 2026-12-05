@@ -29,4 +29,22 @@ class Recordings::RewritesControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     assert_equal "ready", recordings(:other_users).reload.status
   end
+
+  test "writes the notes again with another template, or none" do
+    post recording_rewrite_path(recordings(:standup)), params: { template: note_templates(:sales).key }
+    assert_equal "Sales call", recordings(:standup).reload.template_name
+
+    recordings(:standup).update!(status: "ready")
+    post recording_rewrite_path(recordings(:standup)), params: { template: "" }
+    assert_nil recordings(:standup).reload.template_name
+  end
+
+  test "won't use someone else's template" do
+    assert_no_enqueued_jobs do
+      post recording_rewrite_path(recordings(:standup)), params: { template: note_templates(:two_private).key }
+    end
+
+    assert_equal "Choose a template you can use, or none.", flash[:alert]
+    assert_equal [ "ready", nil ], [ recordings(:standup).reload.status, recordings(:standup).template_name ]
+  end
 end
