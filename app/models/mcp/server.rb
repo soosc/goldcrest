@@ -6,8 +6,11 @@ class Mcp::Server
   PROTOCOL_VERSIONS = %w[ 2025-11-25 2025-06-18 2025-03-26 ].freeze
   INSTRUCTIONS = <<~TEXT.squish.freeze
     Goldcrest keeps the user's meeting recordings with their notes: a summary, decisions, action items, follow-ups,
-    what they typed during the meeting, and the transcript. Use list_meetings or search_meetings to find meetings, then
-    get_meeting for the details. Transcripts are long, so ask for one only when the notes don't answer the question.
+    notes written around what they typed during the meeting, and the transcript. To answer a question about their
+    meetings, start with search_meetings, which returns the notes and transcript passages that match; try other words
+    if it misses. Read around a passage with get_transcript, and use get_meeting for a meeting's full notes. Use
+    list_meetings to browse by date and list_action_items for who owes what. When you rely on a meeting, cite it with
+    its url, and a moment in it with the passage's url.
   TEXT
 
   PARSE_ERROR = -32_700

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_190000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -113,6 +113,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_190000) do
     t.datetime "enhanced_notes_edited_at"
     t.string "template_name"
     t.text "template_sections"
+    t.index "(((((setweight(to_tsvector('english'::regconfig, (title)::text), 'A'::\"char\") || setweight(to_tsvector('english'::regconfig, COALESCE(summary, ''::text)), 'B'::\"char\")) || setweight(to_tsvector('english'::regconfig, COALESCE(notes, ''::text)), 'B'::\"char\")) || setweight(to_tsvector('english'::regconfig, jsonb_path_query_array(enhanced_notes, '$[*].\"text\"'::jsonpath)), 'B'::\"char\")) || setweight(to_tsvector('english'::regconfig, (decisions || follow_ups)), 'C'::\"char\")))", name: "index_recordings_on_search", using: :gin
     t.index ["created_at"], name: "index_recordings_on_created_at"
     t.index ["user_id", "created_at"], name: "index_recordings_on_user_id_and_created_at"
   end
@@ -144,6 +145,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_190000) do
     t.text "text", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.index "to_tsvector('english'::regconfig, text)", name: "index_transcript_segments_on_search", using: :gin
     t.index ["recording_id", "starts_at_ms"], name: "index_transcript_segments_on_recording_id_and_starts_at_ms"
   end
 
