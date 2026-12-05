@@ -1,0 +1,29 @@
+<% content_for :title, "Usage" %>
+
+<h1>Usage</h1>
+<p>Server-wide totals for recordings still stored from the last <%= RecordingUsage::DAYS %> calendar days (UTC).</p>
+
+<dl>
+  <dt>Recordings uploaded</dt>
+  <dd><%= number_with_delimiter @usage.uploads %></dd>
+  <dt>People who uploaded recordings</dt>
+  <dd><%= number_with_delimiter @usage.active_recorders %></dd>
+  <dt>Meetings with notes ready</dt>
+  <dd><%= number_with_delimiter @usage.uploads_by_status.fetch("ready", 0) %></dd>
+  <dt>Meetings where processing failed</dt>
+  <dd><%= number_with_delimiter @usage.uploads_by_status.fetch("failed", 0) %></dd>
+  <dt>Recordings set to transcribe on this server</dt>
+  <dd><%= number_with_delimiter @usage.uploads_by_location.fetch("server", 0) %></dd>
+  <dt>Recordings set to transcribe on a Mac</dt>
+  <dd><%= number_with_delimiter @usage.uploads_by_location.fetch("desktop", 0) %></dd>
+</dl>
+
+<h2>Daily uploads</h2>
+<table class="tokens">
+  <thead><tr><th scope="col">Date (UTC)</th><th scope="col">Recordings</th></tr></thead>
+  <tbody>
+    <% @usage.days.each do |day, uploads| %>
+      <tr><th scope="row"><%= l day, format: :long %></th><td><%= number_with_delimiter uploads %></td></tr>
+    <% end %>
+  </tbody>
+</table>

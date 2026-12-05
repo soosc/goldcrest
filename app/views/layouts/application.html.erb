@@ -34,6 +34,7 @@
           <%= link_to "API tokens", api_tokens_path %>
           <%= link_to "People", users_path if Current.user.admin? %>
           <%= link_to "Settings", settings_path if Current.user.admin? %>
+          <%= link_to "Usage", usage_path if Current.user.admin? %>
           <%= button_to "Sign out", session_path, method: :delete, class: "link-button" %>
         </nav>
       <% end %>

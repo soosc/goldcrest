@@ -1,0 +1,13 @@
+<% content_for :title, "Organization sign-in" %>
+
+<h1>Organization sign-in</h1>
+<p><%= @user.email_address %> · <%= Rails.configuration.x.oidc_issuer %></p>
+
+<%= form_with model: @user, url: user_oidc_identity_path(@user), method: :patch, class: "stack" do |form| %>
+  <%= render "shared/errors", record: @user %>
+  <%= form.label :oidc_subject, "OpenID Connect subject (sub)" %>
+  <% subject = @user.oidc_subject if @user.oidc_issuer == Rails.configuration.x.oidc_issuer %>
+  <%= form.text_field :oidc_subject, value: subject, maxlength: User::OIDC_SUBJECT_LENGTH, autocomplete: "off", spellcheck: false %>
+  <p class="muted">Use the subject issued for this Goldcrest client. Clear the field to remove the link. Changing an existing link signs the person out and revokes their desktop and API tokens.</p>
+  <%= form.submit "Save" %>
+<% end %>

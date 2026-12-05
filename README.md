@@ -63,6 +63,38 @@ also save templates for everyone on the server. Pick a template when you upload,
 different one. Each meeting keeps a copy of its template, so editing or deleting a template doesn't change the meetings
 written with it.
 
+## Enterprise controls
+
+### Single sign-on
+
+Register a confidential OpenID Connect application with your identity provider. Use authorization code flow with
+S256 PKCE, discovery, and RS256 ID tokens. Register your public Goldcrest URL followed by
+`/auth/organization/callback` as the redirect URL. Set the following environment variables on the server
+and restart it.
+
+| Variable | Value |
+| --- | --- |
+| `OIDC_ISSUER` | Your organization's HTTPS issuer URL, including any tenant path. |
+| `OIDC_CLIENT_ID` | The registered client ID. |
+| `OIDC_CLIENT_SECRET` | The client secret. |
+| `OIDC_CALLBACK_URL` | The registered HTTPS redirect URL. |
+
+An admin creates the local account in **People** and uses **Link SSO** to enter the stable `sub` the provider
+issues for that client. The user can then choose **Sign in with your organization** in the browser or in the
+browser opened by the desktop app. The binding uses the issuer and subject. Password sign-in stays available.
+Changing or removing an existing binding revokes the person's Goldcrest sessions, API tokens and approved device
+requests. Remove the person in **People** to deprovision their local account.
+
+### Recording retention and usage
+
+Set **Days to keep recordings on the server** in **Settings** to enable daily cleanup at 03:15 UTC in production
+and staging. Run the Solid Queue worker with `bin/jobs` or the in-Puma supervisor so it can run the cleanup.
+It removes server recordings by upload date, including audio, transcripts and notes. Copies on a Mac are managed
+on that device. Leave the field blank for indefinite retention.
+
+The admin-only **Usage** page shows daily uploads, the number of people who uploaded, processing outcomes and
+transcription locations for recordings still stored from the last 30 calendar days.
+
 ## Where meetings are transcribed
 
 An admin chooses this on the **Settings** page, for everyone on the server:

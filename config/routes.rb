@@ -5,11 +5,15 @@ Rails.application.routes.draw do
   resources :api_tokens, only: %i[ index create destroy ]
   resources :users, only: %i[ index create update destroy ] do
     resource :setup_link, only: :create, module: :users
+    resource :oidc_identity, only: %i[ edit update ], module: :users
   end
+  get "auth/organization/callback", to: "oidc_sessions#create"
+  get "auth/failure", to: "oidc_sessions#failure"
   resources :invitations, only: %i[ show update ], param: :token
   resource :settings, only: %i[ show update ]
   resources :note_templates, path: "templates", except: :show
   resource :default_template, only: :update
+  resource :usage, only: :show, controller: "usage"
   resource :device_approval, only: %i[ show create destroy ], path: "device"
   resources :recordings, only: %i[ index show new create destroy ] do
     resource :processing, only: :create, module: :recordings

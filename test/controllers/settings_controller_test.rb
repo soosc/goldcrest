@@ -34,4 +34,36 @@ class SettingsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_content
   end
+
+  test "an admin can set and clear retention" do
+    sign_in_as users(:one)
+
+    patch settings_path, params: { server_setting: { retention_days: "30" } }
+    assert_redirected_to settings_path
+    assert_equal 30, ServerSetting.current.retention_days
+
+    patch settings_path, params: { server_setting: { retention_days: "0" } }
+    assert_response :unprocessable_content
+    assert_equal 30, ServerSetting.current.retention_days
+
+    patch settings_path, params: { server_setting: { retention_days: "" } }
+    assert_redirected_to settings_path
+    assert_nil ServerSetting.current.retention_days
+  end
+
+  test "a retention that would delete recordings needs confirming" do
+    sign_in_as users(:one)
+    recordings(:standup).update!(created_at: 10.days.ago)
+    expiring = Recording.where(created_at: ...3.days.ago).count
+
+    patch settings_path, params: { server_setting: { retention_days: "3" } }
+    assert_response :unprocessable_content
+    assert_nil ServerSetting.current.retention_days
+    assert_match "deletes #{expiring} recording", response.body
+    assert_select "input[type=checkbox][name='server_setting[purge_confirmed]']"
+
+    patch settings_path, params: { server_setting: { retention_days: "3", purge_confirmed: "1" } }
+    assert_redirected_to settings_path
+    assert_equal 3, ServerSetting.current.retention_days
+  end
 end

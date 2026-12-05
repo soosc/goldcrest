@@ -72,4 +72,22 @@ class DeviceAuthorizationTest < ActiveSupport::TestCase
 
     assert_not DeviceAuthorization.exists?(old.id)
   end
+
+  test "a request gives no token once its account is relinked to another identity or removed" do
+    issuer = "https://idp.example.com"
+    users(:two).set_oidc_identity(issuer:, subject: "first")
+    relinked = DeviceAuthorization.start(client_name: "Mac")
+    assert relinked.approve(users(:two))
+    assert users(:two).set_oidc_identity(issuer:, subject: "second")
+
+    person = User.invite("leaver@example.com")
+    removed = DeviceAuthorization.start(client_name: "Mac")
+    assert removed.approve(person)
+    person.destroy!
+
+    assert_no_difference -> { ApiToken.count } do
+      assert_nil relinked.redeem
+      assert_nil removed.redeem
+    end
+  end
 end
