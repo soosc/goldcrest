@@ -12,3 +12,28 @@
 <% end %>
 
 <%= render "api_tokens/list", api_tokens: @api_tokens %>
+
+<h2>Connected apps</h2>
+<p>
+  AI tools such as Claude and ChatGPT connect to <code><%= mcp_url %></code> and ask you to approve them. Disconnect one
+  to stop it reading your meetings.
+</p>
+<% if @connected_apps.any? %>
+  <table class="tokens">
+    <thead>
+      <tr><th>App</th><th>Connected</th><th>Last renewed</th><th></th></tr>
+    </thead>
+    <tbody>
+      <% @connected_apps.each do |grant| %>
+        <tr>
+          <td><%= grant.oauth_client.name %></td>
+          <td><%= l grant.created_at.to_date, format: :long %></td>
+          <td><%= time_ago_in_words(grant.updated_at) %> ago</td>
+          <td><%= button_to "Disconnect", connected_app_path(grant), method: :delete, class: "link-button danger", form: { data: { turbo_confirm: "Disconnect #{grant.oauth_client.name}?" } } %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p class="muted">No apps are connected.</p>
+<% end %>
