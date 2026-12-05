@@ -1,6 +1,7 @@
 # A meeting recorded by the desktop app: one audio file per track, which the server transcribes and turns into notes.
 class Recording < ApplicationRecord
   include Processable
+  include CalendarAttendees
 
   DEFAULT_TITLE = "Untitled meeting".freeze
   TITLE_LENGTH = 200

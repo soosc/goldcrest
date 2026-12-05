@@ -1,4 +1,6 @@
 class Api::V1::RecordingsController < Api::V1::BaseController
+  InvalidJsonField = Class.new(StandardError)
+
   DEFAULT_LIMIT = 25
   MAX_LIMIT = 100
 
@@ -18,24 +20,27 @@ class Api::V1::RecordingsController < Api::V1::BaseController
   # the Mac's transcript as a JSON array, and the audio is optional or turned away, as GET /api/v1/settings says.
   def create
     @recording = Current.user.recordings.new(recording_params)
-    @recording.desktop_transcript = desktop_transcript if params.key?(:transcript_segments)
+    @recording.calendar_attendees = json_field(:calendar_attendees) if params.key?(:calendar_attendees)
+    @recording.desktop_transcript = json_field(:transcript_segments) if params.key?(:transcript_segments)
 
     if @recording.save
       render :show, status: :created, location: api_v1_recording_url(@recording)
     else
       render_error "The recording couldn't be saved.", :unprocessable_content, details: @recording.errors.full_messages
     end
-  rescue JSON::ParserError
-    render_error "Send transcript_segments as a JSON array.", :bad_request
+  rescue InvalidJsonField => error
+    render_error error.message, :bad_request
   end
 
   private
     # A form field sent as nested params isn't JSON text, so it's turned away like text that doesn't parse.
-    def desktop_transcript
-      value = params[:transcript_segments]
-      raise JSON::ParserError, "transcript_segments isn't text" unless value.is_a?(String)
+    def json_field(field)
+      value = params[field]
+      raise JSON::ParserError unless value.is_a?(String)
 
       JSON.parse(value)
+    rescue JSON::ParserError
+      raise InvalidJsonField, "Send #{field} as a JSON array."
     end
 
     def recording_params

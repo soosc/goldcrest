@@ -108,6 +108,10 @@ Upload fields:
 - `transcript_segments`: when Macs transcribe, the transcript as a JSON array of
   `{"speaker": "You" or "Others", "starts_at_ms", "ends_at_ms", "text"}`, up to 20,000 segments.
 - `title`: optional. If you leave it out, the notes model names the meeting.
+- `calendar_attendees`: optional JSON array of up to 100 objects with `name` (a display name or null) and
+  `current_user` (a boolean). The recording detail returns the known display names. Transcript entries keep their
+  `speaker` track and return a `speaker_label` for display. If the calendar identifies the local account, its name
+  labels the microphone. A two-person invite can suggest a name for the remote track, marked “(invited)”.
 - `started_at`: optional, ISO 8601.
 - `notes`: optional notes you took during the meeting.
 - `draft_transcript`: optional. The desktop app's own on-device transcript.

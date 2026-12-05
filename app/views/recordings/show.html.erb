@@ -13,6 +13,10 @@
   <%= button_to "Delete", @recording, method: :delete, class: "button danger", form: { data: { turbo_confirm: "Delete this meeting and its recording?" } } %>
 </div>
 
+<% if @recording.attendee_names.any? %>
+  <p class="muted">Calendar attendees · <%= @recording.attendee_names.join(", ") %></p>
+<% end %>
+
 <% case @recording.status %>
 <% when "failed" %>
   <div class="flash alert">
@@ -55,13 +59,14 @@
 <% end %>
 
 <% if @recording.transcript_segments.any? %>
+  <% labels = @recording.speaker_labels %>
   <section>
     <h2>Transcript</h2>
     <ol class="transcript">
       <% @recording.transcript_segments.each do |segment| %>
         <li>
           <span class="timestamp"><%= TranscriptSegment.timestamp(segment.starts_at_ms) %></span>
-          <strong><%= segment.speaker %></strong>
+          <strong><%= labels.fetch(segment.speaker, segment.speaker) %></strong>
           <%= segment.text %>
         </li>
       <% end %>

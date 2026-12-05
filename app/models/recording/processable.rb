@@ -45,7 +45,10 @@ module Recording::Processable
   end
 
   def transcript_text
-    transcript_segments.map { |segment| "[#{TranscriptSegment.timestamp(segment.starts_at_ms)}] #{segment.speaker}: #{segment.text}" }.join("\n")
+    labels = speaker_labels
+    transcript_segments.map do |segment|
+      "[#{TranscriptSegment.timestamp(segment.starts_at_ms)}] #{labels.fetch(segment.speaker, segment.speaker)}: #{segment.text}"
+    end.join("\n")
   end
 
   private

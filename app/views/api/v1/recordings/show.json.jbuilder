@@ -3,6 +3,7 @@ json.recording do
   json.summary @recording.summary
   json.decisions @recording.decisions
   json.follow_ups @recording.follow_ups
+  json.calendar_attendees @recording.attendee_names
   json.action_items @recording.action_items do |item|
     json.description item.description
     json.owner item.owner
@@ -10,8 +11,10 @@ json.recording do
     json.transcript_at_ms item.transcript_at_ms
     json.completed_at item.completed_at
   end
+  labels = @recording.speaker_labels
   json.transcript @recording.transcript_segments do |segment|
     json.speaker segment.speaker
+    json.speaker_label labels.fetch(segment.speaker, segment.speaker)
     json.starts_at_ms segment.starts_at_ms
     json.ends_at_ms segment.ends_at_ms
     json.text segment.text
