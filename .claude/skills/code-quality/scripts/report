@@ -1,0 +1,18 @@
+#!/usr/bin/env ruby
+# Combines the findings from check and the review into one markdown report grouped as blocker, medium
+# and low (docs/code-quality.md), printed to stdout. Exits 1 when there's a blocker. Needs only Ruby, not the bundle.
+#
+#   ruby report [--blob-url https://github.com/OWNER/REPO/blob/SHA] FILE...
+require "optparse"
+require_relative "findings"
+
+blob_url = nil
+OptionParser.new do |options|
+  options.banner = "Usage: report [--blob-url URL] FILE..."
+  options.on("--blob-url URL", "Link file locations to this GitHub blob URL") { blob_url = it }
+end.parse!
+abort "Usage: report [--blob-url URL] FILE..." if ARGV.empty?
+
+report = Quality::Report.load(ARGV)
+puts report.to_markdown(blob_url:)
+exit 1 if report.blockers?

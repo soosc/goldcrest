@@ -44,7 +44,7 @@ input[type=text], input[type=email], input[type=password], textarea {
 
 .button, input[type=submit], button {
   font: inherit; padding: .4rem .8rem; border: 1px solid var(--line); border-radius: 6px;
-  background: var(--surface); color: inherit; text-decoration: none; cursor: pointer;
+  background: var(--surface); color: inherit; text-decoration: none; cursor: pointer; white-space: nowrap;
 }
 .link-button { border: 0; background: none; padding: 0; color: var(--accent); }
 .danger { color: var(--danger); }
@@ -72,3 +72,26 @@ legend { font-weight: 600; padding: 0 .3rem; }
 .choice { display: flex; gap: .6rem; align-items: flex-start; }
 .choice input { margin-top: .35rem; }
 .user-code { font-family: ui-monospace, monospace; font-size: 1.6rem; letter-spacing: .15em; text-align: center; max-width: 16rem; }
+
+.section-heading { display: flex; gap: 1rem; align-items: baseline; justify-content: space-between; }
+.note { margin: .3rem 0; }
+h3.note-heading { font-size: 1rem; margin: 1.2rem 0 .3rem; }
+.note-point { position: relative; padding-left: 1.1rem; }
+.note-point::before { content: "•"; position: absolute; left: .2rem; }
+.note-depth-1 { margin-left: 1.2rem; }
+.note-depth-2 { margin-left: 2.4rem; }
+.note-added { color: var(--muted); }
+.citation { font-size: .8rem; font-variant-numeric: tabular-nums; }
+.typed-notes { margin-top: 2rem; }
+.typed-notes summary { cursor: pointer; font-weight: 600; }
+.typed-notes-text { white-space: pre-wrap; padding: .6rem .8rem; background: var(--surface); border-radius: 6px; }
+.transcript li:target { background: var(--surface); }
+.stack.wide { max-width: none; }
+.notes-editor { font-family: ui-monospace, monospace; font-size: .9rem; }
+.inline-form.rewrite { margin: 0; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.template { border-bottom: 1px solid var(--line); padding: .2rem 0 .6rem; }
+.template h3 { font-size: 1rem; margin: .6rem 0 .2rem; }
+.outline { margin: .2rem 0; padding-left: 1.2rem; }
+select { font: inherit; padding: .35rem .4rem; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; }
+.page-heading > :first-child { flex: 1; }

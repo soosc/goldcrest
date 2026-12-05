@@ -38,4 +38,14 @@ class ProcessRecordingJobTest < ActiveJob::TestCase
     assert_equal "failed", recording.reload.status
     assert_includes recording.failure_message, "Try again"
   end
+
+  test "writes the notes again without transcribing" do
+    recording = recordings(:standup)
+    transcriber = FakeTranscriber.new
+
+    with_providers(transcriber:) { ProcessRecordingJob.perform_now(recording, transcribe: false) }
+
+    assert_empty transcriber.calls
+    assert_equal "ready", recording.reload.status
+  end
 end

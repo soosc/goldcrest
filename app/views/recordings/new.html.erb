@@ -17,6 +17,8 @@
     <%= form.file_field :microphone_audio, accept: ".wav,audio/wav" %>
     <%= form.label :meeting_audio, "Meeting audio (WAV)" %>
     <%= form.file_field :meeting_audio, accept: ".wav,audio/wav" %>
+    <%= form.label :template_key, "Template" %>
+    <%= form.select :template_key, template_options(Current.user, selected: @recording.template_key.nil? ? Current.user.default_template&.key : @recording.template_key), include_blank: "No template" %>
     <%= form.label :notes, "Your notes (optional)" %>
     <%= form.text_area :notes, rows: 6, maxlength: Recording::NOTES_LENGTH %>
     <%= form.submit "Upload" %>

@@ -8,15 +8,20 @@ Rails.application.routes.draw do
   end
   resources :invitations, only: %i[ show update ], param: :token
   resource :settings, only: %i[ show update ]
+  resources :note_templates, path: "templates", except: :show
+  resource :default_template, only: :update
   resource :device_approval, only: %i[ show create destroy ], path: "device"
   resources :recordings, only: %i[ index show new create destroy ] do
     resource :processing, only: :create, module: :recordings
+    resource :notes, only: %i[ edit update ], module: :recordings
+    resource :rewrite, only: :create, module: :recordings
   end
 
   namespace :api do
     namespace :v1 do
       resource :account, only: :show
       resource :settings, only: :show
+      resources :templates, only: :index
       resources :device_authorizations, only: :create
       resource :device_token, only: :create
       resources :recordings, only: %i[ index show create ] do
@@ -24,6 +29,9 @@ Rails.application.routes.draw do
       end
     end
   end
+
+  post "mcp" => "mcp#create"
+  match "mcp" => "mcp#unsupported", via: %i[ get delete ]
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
   # Can be used by load balancers and uptime monitors to verify that the app is live.

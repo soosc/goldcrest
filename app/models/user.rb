@@ -10,12 +10,14 @@ class User < ApplicationRecord
   has_many :sessions, dependent: :destroy
   has_many :api_tokens, dependent: :destroy
   has_many :recordings, dependent: :destroy
+  has_many :note_templates, dependent: :destroy
 
   normalizes :email_address, with: ->(e) { e.strip.downcase }
 
   validates :email_address, presence: true, length: { maximum: EMAIL_LENGTH }, uniqueness: true,
     format: { with: URI::MailTo::EMAIL_REGEXP, message: "must be an email address" }
   validates :password, length: { in: PASSWORD_LENGTH }, allow_nil: true
+  validate :default_template_is_usable, if: -> { default_template_key.present? && will_save_change_to_default_template_key? }
 
   # A link to choose a password: an invitation for someone who hasn't joined yet, or a reset for someone who has.
   # Choosing a password changes its salt, which retires the link.
@@ -61,6 +63,11 @@ class User < ApplicationRecord
     end
   end
 
+  # The template new recordings use unless they ask for another, if it still exists.
+  def default_template
+    NoteTemplate.for(self, default_template_key) if default_template_key.present?
+  end
+
   def joined?
     joined_at.present?
   end
@@ -98,6 +105,10 @@ class User < ApplicationRecord
   end
 
   private
+    def default_template_is_usable
+      errors.add(:default_template_key, "isn't a template you can use") unless default_template
+    end
+
     def last_admin?
       admin? && self.class.admins.where.not(id:).none?
     end

@@ -37,7 +37,7 @@ class RecordingsController < ApplicationController
     end
 
     def recording_params
-      params.expect(recording: %i[ title notes microphone_audio meeting_audio ]).tap do |permitted|
+      params.expect(recording: %i[ title notes template_key microphone_audio meeting_audio ]).tap do |permitted|
         permitted.delete(:title) if permitted[:title].blank?
       end
     end

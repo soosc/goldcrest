@@ -10,8 +10,21 @@ transcribes them and writes notes (a summary, decisions, action items and follow
 1. The desktop app uploads a meeting as two WAV tracks: your microphone ("You") and the meeting's audio ("Others").
 2. `ProcessRecordingJob` cuts each track at pauses into pieces of 30 seconds or less, skips silent pieces, and sends
    each piece to OpenRouter's speech-to-text API. Each piece's start time becomes its timestamp in the transcript.
-3. The notes model reads the timestamped transcript, plus any notes you took, and returns structured notes.
+3. The notes model reads the timestamped transcript, plus any notes you typed during the meeting, and returns structured
+   notes.
 4. The meeting's page shows the notes and the transcript. The desktop app can fetch the same notes from the API.
+
+## Notes you type
+
+What you type during a meeting shows what mattered to you, so the notes model builds on it. It keeps each line you
+typed, in your order and in your words, and fills it in from the transcript. When the desktop app says when each line
+was typed, the model knows which part of the conversation a note refers to. Anything important you didn't note comes
+after your notes.
+
+On the meeting's page your own words are in full color and what the model added is lighter, with a link to each part of
+the transcript it drew on. **Edit** opens the notes as plain text: `#` starts a heading, `-` a point, and two spaces of
+indent nest a point under the one above. A line you change or add becomes yours. **Write notes again** writes them
+from the transcript and your typed notes again, replacing your edits. **What you typed** shows the notes as you typed them.
 
 A failed recording shows why it failed, with a button to try again.
 
@@ -36,6 +49,19 @@ password, works once and lasts seven days. Everyone sees only their own meetings
 From the same page an admin can make or remove other admins, make a password link for someone who forgot theirs, and
 remove someone along with their meetings. A server always keeps at least one admin, and an admin can't change or remove
 their own account.
+
+## Templates
+
+A template sets the outline of a meeting's notes: one section per line, with optional guidance after a colon, such as
+`Problems: what's hard for them now, in their own words`. The notes model writes each section from the transcript,
+and puts what you typed under the section it fits. With a template, a meeting gets these notes even if you typed
+nothing.
+
+Goldcrest has built-in templates for one-on-ones, standups, customer calls, job interviews and planning. On
+**Templates**, anyone can save their own and choose the one their meetings use unless they pick another; an admin can
+also save templates for everyone on the server. Pick a template when you upload, or write a meeting's notes again with a
+different one. Each meeting keeps a copy of its template, so editing or deleting a template doesn't change the meetings
+written with it.
 
 ## Where meetings are transcribed
 
@@ -97,8 +123,9 @@ Every request sends an API token as `Authorization: Bearer goldcrest_...`, excep
 | --- | --- |
 | `GET /api/v1/account` | Checks the token and returns the account's email address. |
 | `GET /api/v1/settings` | Says where to transcribe (`transcription_location`: `server` or `desktop`) and whether to upload audio (`desktop_uploads_audio`). |
+| `GET /api/v1/templates` | Lists the templates the account can use, each with a `key`, `name`, `kind` (`built_in`, `server` or `personal`) and `sections` (`heading` and `guidance`), and says which is the `default`. |
 | `GET /api/v1/recordings?limit=25` | Lists the newest recordings, up to 100 at a time. |
-| `GET /api/v1/recordings/:id` | Returns one recording's status, notes, action items and transcript. |
+| `GET /api/v1/recordings/:id` | Returns one recording's status, notes, action items and transcript. `template_name` is the template its notes follow; `notes` is what was typed; `enhanced_notes` is the notes written around it, as blocks with `style` (`heading`, `point` or `paragraph`), `depth` (0–2), `text`, `from_notes` (whether the words are the person's own) and `transcript_at_ms` (the moments it draws on). |
 | `POST /api/v1/recordings` | Uploads a meeting as multipart form data (fields below). |
 
 Upload fields:
@@ -113,11 +140,37 @@ Upload fields:
   `speaker` track and return a `speaker_label` for display. If the calendar identifies the local account, its name
   labels the microphone, marked “(you)”. A two-person invite can suggest a name for the remote track, marked “(invited)”.
 - `started_at`: optional, ISO 8601.
-- `notes`: optional notes you took during the meeting.
+- `template`: optional, a template's `key` from `GET /api/v1/templates`, or empty for none. Left out, the account's
+  default template is used.
+- `notes`: optional notes you typed during the meeting.
+- `notes_typed_at_ms`: optional, a JSON array with one entry for each line of `notes` (split at `\n`): the milliseconds
+  into the meeting when that line was typed, or `null` when it isn't known.
 - `draft_transcript`: optional. The desktop app's own on-device transcript.
 
 The upload returns `201` with the recording. Its `status` goes from `uploaded` to `transcribing` (skipped when the Mac
 transcribed it), then `summarizing`, then `ready` or `failed`. `transcribed_on` says which: `server` or `desktop`.
+
+## Connecting AI tools (MCP)
+
+The server is also a [Model Context Protocol](https://modelcontextprotocol.io) server at `/mcp`, so AI tools such as
+Claude, ChatGPT and Cursor can read your meetings. Make an API token on the **API tokens** page and give the tool the
+address and the token as a Bearer token. For example, in Claude Code:
+
+```sh
+claude mcp add --transport http goldcrest https://notes.example.com/mcp --header "Authorization: Bearer goldcrest_..."
+```
+
+The tools are read-only and only see the token owner's meetings:
+
+| Tool | What it does |
+| --- | --- |
+| `list_meetings` | Lists meetings, newest first, optionally between two dates. |
+| `search_meetings` | Finds meetings whose title, summary, typed notes or transcript contain some words, with a snippet of each match. |
+| `get_meeting` | Returns a meeting's summary, decisions, action items, follow-ups, written-up notes and typed notes, and its transcript if asked. |
+| `list_action_items` | Lists action items, open ones by default, optionally for one owner. |
+
+It speaks MCP's streamable HTTP transport without sessions: each `POST /mcp` carries one JSON-RPC message and gets one
+JSON answer. Revoking the token on the **API tokens** page disconnects the tool.
 
 ## Tests and checks
 
