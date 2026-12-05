@@ -1,0 +1,17 @@
+<% content_for :title, "Calendar" %>
+
+<h1>Calendar</h1>
+<p>
+  Connect your Google Calendar so the desktop app knows which meeting you’re recording, with its title and who was
+  invited, even if the Mac’s Calendar app doesn’t have your Google account. Goldcrest only reads your events.
+</p>
+
+<% if @connection %>
+  <p>Connected to <strong><%= @connection.email %></strong>.</p>
+  <%= button_to "Disconnect Google Calendar", google_calendar_path, method: :delete, class: "danger" %>
+<% else %>
+  <%= button_to "Connect Google Calendar", "/auth/google", form: { data: { turbo: false } } %>
+  <% if (domain = Rails.configuration.x.google_workspace_domain) %>
+    <p class="hint">Use your <%= domain %> account.</p>
+  <% end %>
+<% end %>

@@ -72,8 +72,9 @@ The level after each rule is its default. A finding can be raised or lowered whe
 - No secrets in git, including Rails credentials, which git ignores. Secrets come from the environment the app is
   deployed to. A self-hosted server can keep the OpenRouter key in its own Rails credentials instead;
   `config/initializers/meeting_providers.rb` reads them once, from either. **Blocker**
-- Tokens are stored as digests, looked up by digest and shown once. They never go in the flash, logs, URLs or JSON.
-  **Blocker**
+- Tokens Goldcrest issues are stored as digests, looked up by digest and shown once. Tokens from another service that
+  the server has to send back, such as a Google refresh token, are stored with `encrypts`. Neither kind goes in the
+  flash, logs, URLs or JSON. **Blocker**
 - New parameter names that carry secrets are added to `config/initializers/filter_parameter_logging.rb`. **Medium**
 
 ### Models
