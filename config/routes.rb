@@ -24,6 +24,7 @@ Rails.application.routes.draw do
       resources :templates, only: :index
       resources :device_authorizations, only: :create
       resource :device_token, only: :create
+      resource :meeting_brief, only: :create
       resources :recordings, only: %i[ index show create ] do
         resource :processing, only: :create, module: :recordings
       end
