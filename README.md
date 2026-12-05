@@ -162,7 +162,7 @@ The tools are read-only and only see the token owner's meetings:
 | --- | --- |
 | `list_meetings` | Lists meetings, newest first, optionally between two dates. |
 | `search_meetings` | Finds meetings whose title, summary, typed notes or transcript contain some words, with a snippet of each match. |
-| `get_meeting` | Returns a meeting's summary, decisions, action items, follow-ups and typed notes, and its transcript if asked. |
+| `get_meeting` | Returns a meeting's summary, decisions, action items, follow-ups, written-up notes and typed notes, and its transcript if asked. |
 | `list_action_items` | Lists action items, open ones by default, optionally for one owner. |
 
 It speaks MCP's streamable HTTP transport without sessions: each `POST /mcp` carries one JSON-RPC message and gets one

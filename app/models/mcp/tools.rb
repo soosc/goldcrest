@@ -47,7 +47,7 @@ class Mcp::Tools
     {
       name: "get_meeting",
       title: "Get a meeting",
-      description: "Returns one of the user's meetings: its summary, decisions, action items, follow-ups and typed notes, and its transcript if asked for.",
+      description: "Returns one of the user's meetings: its summary, decisions, action items, follow-ups, the notes written around what the user typed, what they typed, and its transcript if asked for.",
       inputSchema: {
         type: "object",
         properties: {
@@ -127,6 +127,9 @@ class Mcp::Tools
         decisions: recording.decisions,
         follow_ups: recording.follow_ups,
         action_items: recording.action_items.map { |item| action_item(item) },
+        # The notes written around what the user typed, as the text they edit: "# " starts a heading, "- " a point.
+        notes: recording.enhanced_notes_text.presence,
+        template: recording.template_name,
         typed_notes: recording.notes
       )
       meeting[:transcript] = transcript(recording) if arguments["include_transcript"] == true

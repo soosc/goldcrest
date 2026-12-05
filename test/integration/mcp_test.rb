@@ -59,6 +59,8 @@ class McpTest < ActionDispatch::IntegrationTest
     assert_equal [ "Ship the upload endpoint this week" ], meeting["decisions"]
     assert_equal({ "description" => "Write the desktop upload client", "owner" => "Priya", "due_on" => "2026-12-04", "done" => false, "at" => "00:12" },
       meeting["action_items"].sole)
+    assert_equal recordings(:standup).enhanced_notes_text, meeting["notes"]
+    assert_match(/\A# /, meeting["notes"])
     assert_not meeting.key?("transcript")
 
     transcript = tool("get_meeting", id: recordings(:standup).id, include_transcript: true).dig("meeting", "transcript")
