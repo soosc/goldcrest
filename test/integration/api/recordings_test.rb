@@ -45,6 +45,9 @@ class Api::RecordingsTest < ActionDispatch::IntegrationTest
     assert_equal [ "Ship the upload endpoint this week" ], body["decisions"]
     assert_equal "Priya", body["action_items"].sole["owner"]
     assert_equal 2, body["transcript"].size
+    assert_equal "upload endpoint", body["notes"]
+    assert_equal({ "style" => "point", "depth" => 1, "text" => "Ships this week; Priya writes the desktop client by Friday",
+                   "from_notes" => false, "transcript_at_ms" => [ 0, 13_000 ] }, body["enhanced_notes"].second)
   end
 
   test "another user's recording is not found" do
@@ -56,7 +59,7 @@ class Api::RecordingsTest < ActionDispatch::IntegrationTest
 
   test "uploads a recording" do
     params = {
-      title: "Design review", started_at: "2026-12-01T15:00:00Z", notes: "Bring the mockups.", draft_transcript: "hello",
+      title: "Design review", started_at: "2026-12-01T15:00:00Z", notes: "Bring the mockups.", notes_typed_at_ms: "[4200]", draft_transcript: "hello",
       microphone_audio: wav_upload([ 2, 1000 ], filename: "microphone.wav"), meeting_audio: wav_upload([ 2, 1000 ], filename: "meeting.wav")
     }
 
@@ -68,8 +71,18 @@ class Api::RecordingsTest < ActionDispatch::IntegrationTest
     recording = users(:one).recordings.find(response.parsed_body.dig("recording", "id"))
     assert_equal [ "Design review", "uploaded", "Bring the mockups." ], [ recording.title, recording.status, recording.notes ]
     assert_equal Time.utc(2026, 12, 1, 15), recording.started_at
+    assert_equal [ 4200 ], recording.notes_typed_at_ms
     assert recording.meeting_audio.attached?
     assert_equal api_v1_recording_url(recording), response.location
+  end
+
+  test "turns away note times that aren't a JSON array" do
+    [ "not json", "{}" ].each do |times|
+      post api_v1_recordings_path, params: { notes_typed_at_ms: times, microphone_audio: wav_upload([ 2, 1000 ]) }, headers: api_headers
+
+      assert_response :bad_request
+      assert_equal "Send notes_typed_at_ms as a JSON array.", response.parsed_body["error"]
+    end
   end
 
   test "an upload without audio says what's wrong" do

@@ -10,8 +10,21 @@ transcribes them and writes notes (a summary, decisions, action items and follow
 1. The desktop app uploads a meeting as two WAV tracks: your microphone ("You") and the meeting's audio ("Others").
 2. `ProcessRecordingJob` cuts each track at pauses into pieces of 30 seconds or less, skips silent pieces, and sends
    each piece to OpenRouter's speech-to-text API. Each piece's start time becomes its timestamp in the transcript.
-3. The notes model reads the timestamped transcript, plus any notes you took, and returns structured notes.
+3. The notes model reads the timestamped transcript, plus any notes you typed during the meeting, and returns structured
+   notes.
 4. The meeting's page shows the notes and the transcript. The desktop app can fetch the same notes from the API.
+
+## Notes you type
+
+What you type during a meeting shows what mattered to you, so the notes model builds on it. It keeps each line you
+typed, in your order and in your words, and fills it in from the transcript. When the desktop app says when each line
+was typed, the model knows which part of the conversation a note refers to. Anything important you didn't note comes
+after your notes.
+
+On the meeting's page your own words are in full color and what the model added is lighter, with a link to each part of
+the transcript it drew on. **Edit** opens the notes as plain text: `#` starts a heading, `-` a point, and two spaces of
+indent nest a point under the one above. A line you change or add becomes yours. **Write notes again** writes them
+from the transcript and your typed notes again, replacing your edits. **What you typed** shows the notes as you typed them.
 
 A failed recording shows why it failed, with a button to try again.
 
@@ -98,7 +111,7 @@ Every request sends an API token as `Authorization: Bearer goldcrest_...`, excep
 | `GET /api/v1/account` | Checks the token and returns the account's email address. |
 | `GET /api/v1/settings` | Says where to transcribe (`transcription_location`: `server` or `desktop`) and whether to upload audio (`desktop_uploads_audio`). |
 | `GET /api/v1/recordings?limit=25` | Lists the newest recordings, up to 100 at a time. |
-| `GET /api/v1/recordings/:id` | Returns one recording's status, notes, action items and transcript. |
+| `GET /api/v1/recordings/:id` | Returns one recording's status, notes, action items and transcript. `notes` is what was typed; `enhanced_notes` is the notes written around it, as blocks with `style` (`heading`, `point` or `paragraph`), `depth` (0–2), `text`, `from_notes` (whether the words are the person's own) and `transcript_at_ms` (the moments it draws on). |
 | `POST /api/v1/recordings` | Uploads a meeting as multipart form data (fields below). |
 
 Upload fields:
@@ -109,7 +122,9 @@ Upload fields:
   `{"speaker": "You" or "Others", "starts_at_ms", "ends_at_ms", "text"}`, up to 20,000 segments.
 - `title`: optional. If you leave it out, the notes model names the meeting.
 - `started_at`: optional, ISO 8601.
-- `notes`: optional notes you took during the meeting.
+- `notes`: optional notes you typed during the meeting.
+- `notes_typed_at_ms`: optional, a JSON array with one entry for each line of `notes` (split at `\n`): the milliseconds
+  into the meeting when that line was typed, or `null` when it isn't known.
 - `draft_transcript`: optional. The desktop app's own on-device transcript.
 
 The upload returns `201` with the recording. Its `status` goes from `uploaded` to `transcribing` (skipped when the Mac

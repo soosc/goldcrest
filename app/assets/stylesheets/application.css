@@ -72,3 +72,19 @@ legend { font-weight: 600; padding: 0 .3rem; }
 .choice { display: flex; gap: .6rem; align-items: flex-start; }
 .choice input { margin-top: .35rem; }
 .user-code { font-family: ui-monospace, monospace; font-size: 1.6rem; letter-spacing: .15em; text-align: center; max-width: 16rem; }
+
+.section-heading { display: flex; gap: 1rem; align-items: baseline; justify-content: space-between; }
+.note { margin: .3rem 0; }
+h3.note-heading { font-size: 1rem; margin: 1.2rem 0 .3rem; }
+.note-point { position: relative; padding-left: 1.1rem; }
+.note-point::before { content: "•"; position: absolute; left: .2rem; }
+.note-depth-1 { margin-left: 1.2rem; }
+.note-depth-2 { margin-left: 2.4rem; }
+.note-added { color: var(--muted); }
+.citation { font-size: .8rem; font-variant-numeric: tabular-nums; }
+.typed-notes { margin-top: 2rem; }
+.typed-notes summary { cursor: pointer; font-weight: 600; }
+.typed-notes-text { white-space: pre-wrap; padding: .6rem .8rem; background: var(--surface); border-radius: 6px; }
+.transcript li:target { background: var(--surface); }
+.stack.wide { max-width: none; }
+.notes-editor { font-family: ui-monospace, monospace; font-size: .9rem; }

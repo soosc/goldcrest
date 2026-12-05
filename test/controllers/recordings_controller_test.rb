@@ -1,6 +1,8 @@
 require "test_helper"
 
 class RecordingsControllerTest < ActionDispatch::IntegrationTest
+  include ActionView::RecordIdentifier
+
   setup { sign_in_as users(:one) }
 
   test "requires signing in" do
@@ -27,6 +29,27 @@ class RecordingsControllerTest < ActionDispatch::IntegrationTest
     assert_select "li", text: /Write the desktop upload client/
     assert_select ".transcript li", count: 2
     assert_select "meta[http-equiv=refresh]", count: 0
+  end
+
+  test "show sets the owner's words apart from what the model added, and links additions to the transcript" do
+    get recording_path(recordings(:standup))
+
+    assert_select "h3.note-heading:not(.note-added)", text: "Upload endpoint"
+    assert_select "p.note-point.note-depth-1.note-added", text: /Ships this week/ do
+      assert_select "a.citation[href=?]", "##{dom_id(transcript_segments(:standup_opening))}", text: "00:00"
+      assert_select "a.citation[href=?]", "##{dom_id(transcript_segments(:standup_reply))}", text: "00:13"
+    end
+    assert_select "##{dom_id(transcript_segments(:standup_reply))}"
+    assert_select ".typed-notes-text", text: "upload endpoint"
+    assert_select "form[action=?]", recording_rewrite_path(recordings(:standup))
+  end
+
+  test "asks before writing edited notes again" do
+    recordings(:standup).update!(enhanced_notes_edited_at: Time.current)
+
+    get recording_path(recordings(:standup))
+
+    assert_select "form[action=?][data-turbo-confirm]", recording_rewrite_path(recordings(:standup))
   end
 
   test "show refreshes itself while processing" do

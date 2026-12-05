@@ -11,6 +11,8 @@ Rails.application.routes.draw do
   resource :device_approval, only: %i[ show create destroy ], path: "device"
   resources :recordings, only: %i[ index show new create destroy ] do
     resource :processing, only: :create, module: :recordings
+    resource :notes, only: %i[ edit update ], module: :recordings
+    resource :rewrite, only: :create, module: :recordings
   end
 
   namespace :api do

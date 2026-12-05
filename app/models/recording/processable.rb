@@ -1,5 +1,5 @@
-# Transcribes a recording's audio tracks and turns the transcript into notes: a summary, decisions, action items and
-# follow-ups. Running it again replaces what an earlier run made.
+# Transcribes a recording's audio tracks and turns the transcript into notes: a summary, decisions, action items,
+# follow-ups, and enhanced notes written around what the owner typed. Running it again replaces what an earlier run made.
 module Recording::Processable
   extend ActiveSupport::Concern
 
@@ -19,15 +19,16 @@ module Recording::Processable
     end
   end
 
-  def process!
-    if transcribe_here?
+  # With transcribe: false, writes the notes again from the transcript the recording already has.
+  def process!(transcribe: true)
+    if transcribe && transcribe_here?
       update!(status: "transcribing", failure_message: nil)
-      replace_transcript(transcribe)
+      replace_transcript(transcribe_tracks)
     end
     raise Recording::ProcessingError, missing_transcript_message if transcript_segments.empty?
 
     update!(status: "summarizing")
-    apply_notes(self.class.summarizer.summarize(title:, held_at:, notes:, transcript: transcript_text))
+    apply_notes(self.class.summarizer.summarize(title:, held_at:, notes: timed_notes, transcript: transcript_text))
   end
 
   # Queues a failed recording again, for when the failure was something since fixed, such as a missing API key. The lock
@@ -38,6 +39,16 @@ module Recording::Processable
     end
     ProcessRecordingJob.perform_later(self) if retried
     retried.present?
+  end
+
+  # Queues a finished recording to have its notes written again, from the same transcript and typed notes. It replaces
+  # any edits to the enhanced notes. The lock makes a double click queue it once.
+  def rewrite_notes
+    rewriting = with_lock do
+      update!(status: "summarizing", failure_message: nil) if status == "ready"
+    end
+    ProcessRecordingJob.perform_later(self, transcribe: false) if rewriting
+    rewriting.present?
   end
 
   def fail!(message)
@@ -63,7 +74,7 @@ module Recording::Processable
       end
     end
 
-    def transcribe
+    def transcribe_tracks
       Recording::TRACKS.flat_map { |name, speaker| transcribe_track(name, speaker) }.sort_by { |segment| segment[:starts_at_ms] }
     end
 
@@ -102,6 +113,8 @@ module Recording::Processable
         end
 
         update!(
+          enhanced_notes: enhanced(notes["enhanced_notes"]),
+          enhanced_notes_edited_at: nil,
           title: suggested_title(notes["title"]),
           summary: notes["summary"].to_s.strip.truncate(SUMMARY_LENGTH),
           decisions: list(notes["decisions"]),
@@ -117,6 +130,13 @@ module Recording::Processable
       return title unless title == Recording::DEFAULT_TITLE && suggestion.to_s.squish.present?
 
       suggestion.to_s.squish.truncate(Recording::TITLE_LENGTH)
+    end
+
+    # Notes written around the typed ones. With nothing typed there's nothing to build on, whatever the model sent.
+    def enhanced(blocks)
+      return [] if notes.blank?
+
+      Array(blocks).filter_map { |block| NoteBlock.from_model(block) }.first(NoteBlock::MAX_BLOCKS).map(&:to_h)
     end
 
     def list(values)
