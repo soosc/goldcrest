@@ -69,5 +69,6 @@ keeps them on that machine. The README's Configuration section lists every setti
 ## Code quality
 
 Build to the rules in `docs/code-quality.md`, which sorts findings into blocker, medium and low. `bin/ci` runs the
-automated part, and a review of the diff covers the rest. This app's own cops are in `script/quality/cops/`, with their
+automated part, and a review of the diff covers the rest. Before opening a pull request, run `/code-quality`
+(`.claude/skills/code-quality`), which does both and reports the findings by level. This app's own cops are in `script/quality/cops/`, with their
 levels in `.code-quality.yml`. When a change needs to break a rule, update the rule in the same PR.
