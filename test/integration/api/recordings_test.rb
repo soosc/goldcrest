@@ -92,7 +92,8 @@ class Api::RecordingsTest < ActionDispatch::IntegrationTest
     recording = response.parsed_body.fetch("recording")
     assert_equal "Weekly check-in", recording["title"]
     assert_equal %w[ Priya Alex ], recording["calendar_attendees"]
-    assert_equal [ [ "You", "Priya" ], [ "Others", "Alex (invited)" ] ], recording["transcript"].pluck("speaker", "speaker_label")
+    assert_equal [ [ "You", "Priya (you)" ], [ "Others", "Alex (invited)" ] ], recording["transcript"].pluck("speaker", "speaker_label")
+    assert_includes users(:one).recordings.find(recording["id"]).transcript_text, "Priya (you): Hello"
     assert_includes users(:one).recordings.find(recording["id"]).transcript_text, "Alex (invited): Hello"
   end
 
