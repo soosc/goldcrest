@@ -1,0 +1,5 @@
+<% content_for :title, "Edit #{@template.name}" %>
+
+<h1>Edit <%= @template.name %></h1>
+<p class="muted">Meetings already written with this template keep their notes.</p>
+<%= render "form", template: @template %>

@@ -14,11 +14,13 @@ class Api::V1::RecordingsController < Api::V1::BaseController
   end
 
   # Takes multipart form data: one or both audio tracks as WAV files, plus optional title, started_at, notes and the
-  # desktop app's own draft transcript. notes_typed_at_ms is a JSON array saying when each line of notes was typed. When
+  # desktop app's own draft transcript. notes_typed_at_ms is a JSON array saying when each line of notes was typed.
+  # template is a key from GET /api/v1/templates, or empty for none; left out, the owner's default is used. When
   # the server is set to transcribe on the desktop, transcript_segments carries the Mac's transcript as a JSON array,
   # and the audio is optional or turned away, as GET /api/v1/settings says.
   def create
     @recording = Current.user.recordings.new(recording_params)
+    @recording.template_key = params[:template].to_s if params.key?(:template)
     @recording.desktop_transcript = json_param(:transcript_segments) if params.key?(:transcript_segments)
     @recording.notes_typed_at_ms = typed_at_times if params.key?(:notes_typed_at_ms)
 

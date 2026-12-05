@@ -250,6 +250,49 @@ class RecordingTest < ActiveSupport::TestCase
     assert_equal [ "ready", nil ], [ recording.reload.status, recording.enhanced_notes_edited_at ]
   end
 
+  test "writes the notes with the template asked for, the owner's default, or none" do
+    @user.update!(default_template_key: "standup")
+
+    assert_equal "Standup", @user.recordings.create!(microphone_audio: wav_blob([ 2, 1000 ])).template_name
+    assert_equal "Retro", @user.recordings.create!(microphone_audio: wav_blob([ 2, 1000 ]), template_key: note_templates(:retro).key).template_name
+    assert_nil @user.recordings.create!(microphone_audio: wav_blob([ 2, 1000 ]), template_key: "").template_name
+  end
+
+  test "turns away a template the owner can't use, but lets a vanished default go" do
+    recording = Recording.new(user: @user, microphone_audio: wav_blob([ 2, 1000 ]), template_key: note_templates(:two_private).key)
+    assert_not recording.valid?
+    assert_includes recording.errors[:base], "Choose a template you can use, or none."
+
+    @user.update!(default_template_key: note_templates(:retro).key)
+    note_templates(:retro).destroy!
+    assert_nil @user.reload.recordings.create!(microphone_audio: wav_blob([ 2, 1000 ])).template_name
+  end
+
+  test "process! hands the template to the notes model and keeps its notes even when nothing was typed" do
+    recording = @user.recordings.create!(microphone_audio: wav_blob([ 2, 1000 ]), template_key: "standup")
+    summarizer = FakeSummarizer.new(FakeSummarizer.new.summarize.merge("enhanced_notes" => ENHANCED))
+
+    with_providers(summarizer:) { recording.process! }
+
+    assert_equal({ name: "Standup", sections: NoteTemplate::BUILT_IN.fetch("standup").sections }, summarizer.calls.last[:template])
+    assert_equal 2, recording.reload.note_blocks.size
+  end
+
+  test "rewrite_notes can switch to another template or none" do
+    recording = recordings(:standup)
+
+    recording.rewrite_notes(template: note_templates(:retro))
+    assert_equal [ "Retro", note_templates(:retro).sections ], [ recording.reload.template_name, recording.template_sections ]
+
+    recording.update!(status: "ready")
+    recording.rewrite_notes(template: nil)
+    assert_nil recording.reload.template_name
+
+    recording.update!(status: "ready", template: NoteTemplate::BUILT_IN.fetch("standup"))
+    recording.rewrite_notes
+    assert_equal "Standup", recording.reload.template_name
+  end
+
   DESKTOP_TRANSCRIPT = [
     { "speaker" => "You", "starts_at_ms" => 0, "ends_at_ms" => 1500, "text" => " Hello  there. " },
     { "speaker" => "Others", "starts_at_ms" => "2000", "ends_at_ms" => 2000, "text" => "Hi." }

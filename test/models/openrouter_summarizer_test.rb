@@ -22,7 +22,19 @@ class OpenrouterSummarizerTest < ActiveSupport::TestCase
     assert_includes prompt, "Date: 2026-11-30"
     assert_includes prompt, "<transcript>\n[00:00] You: Hello\n</transcript>"
     assert_includes prompt, "<notes>\n(none)\n</notes>"
+    assert_not_includes prompt, "<template"
     assert_includes body.dig("response_format", "json_schema", "schema", "required"), "enhanced_notes"
+  end
+
+  test "sends the template when there is one" do
+    requests = []
+
+    answering(summarizer, answer_with(NOTES.to_json), requests:)
+      .summarize(title: "Standup", held_at: Time.zone.parse("2026-11-30 09:00"), notes: nil, transcript: "[00:00] You: Hello",
+        template: { name: "Say \"hi\"", sections: "Done\nNext" })
+
+    prompt = JSON.parse(requests.sole.body)["messages"].find { |message| message["role"] == "user" }["content"]
+    assert_includes prompt, "<template name=\"Say hi\">\nDone\nNext\n</template>"
   end
 
   test "every object in the schema is strict, as structured outputs need" do

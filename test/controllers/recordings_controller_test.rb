@@ -41,7 +41,11 @@ class RecordingsControllerTest < ActionDispatch::IntegrationTest
     end
     assert_select "##{dom_id(transcript_segments(:standup_reply))}"
     assert_select ".typed-notes-text", text: "upload endpoint"
-    assert_select "form[action=?]", recording_rewrite_path(recordings(:standup))
+    assert_select "form[action=?]", recording_rewrite_path(recordings(:standup)) do
+      assert_select "option[value=same]"
+      assert_select "option[value=?]", note_templates(:retro).key
+      assert_select "option[value=?]", note_templates(:two_private).key, count: 0
+    end
   end
 
   test "asks before writing edited notes again" do
@@ -77,6 +81,16 @@ class RecordingsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to recording_path(recording)
     assert_equal Recording::DEFAULT_TITLE, recording.title
     assert recording.microphone_audio.attached?
+  end
+
+  test "an upload picks a template, starting from the owner's default" do
+    users(:one).update!(default_template_key: "planning")
+
+    get new_recording_path
+    assert_select "select[name=?] option[selected][value=planning]", "recording[template_key]"
+
+    post recordings_path, params: { recording: { template_key: "customer-call", microphone_audio: wav_upload([ 2, 1000 ]) } }
+    assert_equal "Customer call", users(:one).recordings.newest_first.first.template_name
   end
 
   test "an upload without audio shows the form again" do

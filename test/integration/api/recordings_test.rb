@@ -85,6 +85,33 @@ class Api::RecordingsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "lists the templates the token's owner can use" do
+    users(:one).update!(default_template_key: note_templates(:retro).key)
+
+    get api_v1_templates_path, headers: api_headers
+
+    assert_response :success
+    body = response.parsed_body
+    assert_equal note_templates(:retro).key, body["default"]
+    assert_includes body["templates"], { "key" => "standup", "name" => "Standup", "kind" => "built_in",
+      "sections" => NoteTemplate::BUILT_IN.fetch("standup").outline.map { |heading, guidance| { "heading" => heading, "guidance" => guidance } } }
+    assert_equal [ "Retro", "Sales call" ], body["templates"].reject { it["kind"] == "built_in" }.pluck("name")
+  end
+
+  test "an upload picks a template, or none, or the owner's default" do
+    users(:one).update!(default_template_key: "standup")
+
+    names = [ "planning", "", nil ].map do |key|
+      post api_v1_recordings_path, params: { template: key, microphone_audio: wav_upload([ 2, 1000 ]) }.compact, headers: api_headers
+      assert_response :created
+      response.parsed_body.dig("recording", "template_name")
+    end
+    assert_equal [ "Planning", nil, "Standup" ], names
+
+    post api_v1_recordings_path, params: { template: note_templates(:two_private).key, microphone_audio: wav_upload([ 2, 1000 ]) }, headers: api_headers
+    assert_response :unprocessable_content
+  end
+
   test "an upload without audio says what's wrong" do
     post api_v1_recordings_path, params: { title: "Nothing" }, headers: api_headers
 
