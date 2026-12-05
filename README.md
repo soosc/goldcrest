@@ -146,6 +146,28 @@ Upload fields:
 The upload returns `201` with the recording. Its `status` goes from `uploaded` to `transcribing` (skipped when the Mac
 transcribed it), then `summarizing`, then `ready` or `failed`. `transcribed_on` says which: `server` or `desktop`.
 
+## Connecting AI tools (MCP)
+
+The server is also a [Model Context Protocol](https://modelcontextprotocol.io) server at `/mcp`, so AI tools such as
+Claude, ChatGPT and Cursor can read your meetings. Make an API token on the **API tokens** page and give the tool the
+address and the token as a Bearer token. For example, in Claude Code:
+
+```sh
+claude mcp add --transport http goldcrest https://notes.example.com/mcp --header "Authorization: Bearer goldcrest_..."
+```
+
+The tools are read-only and only see the token owner's meetings:
+
+| Tool | What it does |
+| --- | --- |
+| `list_meetings` | Lists meetings, newest first, optionally between two dates. |
+| `search_meetings` | Finds meetings whose title, summary, typed notes or transcript contain some words, with a snippet of each match. |
+| `get_meeting` | Returns a meeting's summary, decisions, action items, follow-ups, written-up notes and typed notes, and its transcript if asked. |
+| `list_action_items` | Lists action items, open ones by default, optionally for one owner. |
+
+It speaks MCP's streamable HTTP transport without sessions: each `POST /mcp` carries one JSON-RPC message and gets one
+JSON answer. Revoking the token on the **API tokens** page disconnects the tool.
+
 ## Tests and checks
 
 ```sh
