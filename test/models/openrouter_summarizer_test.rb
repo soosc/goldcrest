@@ -1,7 +1,7 @@
 require "test_helper"
 
 class OpenrouterSummarizerTest < ActiveSupport::TestCase
-  NOTES = { "title" => "Standup", "summary" => "Short.", "decisions" => [], "action_items" => [], "follow_ups" => [] }.freeze
+  NOTES = { "title" => "Standup", "summary" => "Short.", "decisions" => [], "action_items" => [], "follow_ups" => [], "enhanced_notes" => [] }.freeze
 
   test "returns the notes the model writes" do
     assert_equal NOTES, summarize(answering(summarizer, answer_with(NOTES.to_json)))
@@ -22,6 +22,29 @@ class OpenrouterSummarizerTest < ActiveSupport::TestCase
     assert_includes prompt, "Date: 2026-11-30"
     assert_includes prompt, "<transcript>\n[00:00] You: Hello\n</transcript>"
     assert_includes prompt, "<notes>\n(none)\n</notes>"
+    assert_not_includes prompt, "<template"
+    assert_includes body.dig("response_format", "json_schema", "schema", "required"), "enhanced_notes"
+  end
+
+  test "sends the template when there is one" do
+    requests = []
+
+    answering(summarizer, answer_with(NOTES.to_json), requests:)
+      .summarize(title: "Standup", held_at: Time.zone.parse("2026-11-30 09:00"), notes: nil, transcript: "[00:00] You: Hello",
+        template: { name: "Say \"hi\"", sections: "Done\nNext" })
+
+    prompt = JSON.parse(requests.sole.body)["messages"].find { |message| message["role"] == "user" }["content"]
+    assert_includes prompt, "<template name=\"Say hi\">\nDone\nNext\n</template>"
+  end
+
+  test "every object in the schema is strict, as structured outputs need" do
+    objects = [ OpenrouterSummarizer::SCHEMA, OpenrouterSummarizer::SCHEMA.dig(:properties, :action_items, :items),
+      OpenrouterSummarizer::SCHEMA.dig(:properties, :enhanced_notes, :items) ]
+
+    objects.each do |object|
+      assert_equal false, object[:additionalProperties]
+      assert_equal object[:properties].keys.map(&:to_s).sort, object[:required].sort
+    end
   end
 
   test "fails for good when the model refuses or runs out of room" do

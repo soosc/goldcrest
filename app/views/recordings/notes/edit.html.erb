@@ -1,0 +1,15 @@
+<% content_for :title, "Edit notes for #{@recording.title}" %>
+
+<h1>Edit notes</h1>
+<p class="muted"><%= link_to @recording.title, @recording %></p>
+<p>
+  Start a line with <code>#</code> for a heading or <code>-</code> for a point, and indent a point two spaces to put it
+  under the one above. Lines you change or add become yours. Lines you leave alone keep their links to the transcript.
+</p>
+
+<%= form_with model: @recording, url: recording_notes_path(@recording), method: :patch, class: "stack wide" do |form| %>
+  <%= render "shared/errors", record: @recording %>
+  <%= form.label :enhanced_notes_text, "Notes" %>
+  <%= form.text_area :enhanced_notes_text, value: @text, rows: 24, maxlength: Recording::ENHANCED_NOTES_TEXT_LENGTH, class: "notes-editor" %>
+  <%= form.submit "Save" %>
+<% end %>

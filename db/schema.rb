@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_190000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -83,6 +83,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
     t.index ["user_id"], name: "index_device_authorizations_on_user_id"
   end
 
+  create_table "note_templates", force: :cascade do |t|
+    t.bigint "user_id"
+    t.string "name", null: false
+    t.text "sections", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "name"], name: "index_note_templates_on_user_id_and_name", unique: true, nulls_not_distinct: true
+  end
+
   create_table "recordings", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "title", null: false
@@ -99,6 +108,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
     t.datetime "updated_at", null: false
     t.string "transcribed_on", default: "server", null: false
     t.jsonb "calendar_attendees", default: [], null: false
+    t.jsonb "notes_typed_at_ms", default: [], null: false
+    t.jsonb "enhanced_notes", default: [], null: false
+    t.datetime "enhanced_notes_edited_at"
+    t.string "template_name"
+    t.text "template_sections"
     t.index ["user_id", "created_at"], name: "index_recordings_on_user_id_and_created_at"
   end
 
@@ -137,6 +151,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
     t.datetime "updated_at", null: false
     t.boolean "admin", default: false, null: false
     t.datetime "joined_at"
+    t.string "default_template_key"
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
   end
 
@@ -145,6 +160,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "api_tokens", "users"
   add_foreign_key "device_authorizations", "users"
+  add_foreign_key "note_templates", "users"
   add_foreign_key "recordings", "users"
   add_foreign_key "sessions", "users"
   add_foreign_key "transcript_segments", "recordings"

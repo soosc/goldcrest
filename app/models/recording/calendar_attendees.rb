@@ -18,7 +18,8 @@ module Recording::CalendarAttendees
     local, guests = calendar_attendees.partition { |attendee| attendee["current_user"] }
     return {} unless local.one?
 
-    labels = { "You" => local.sole["name"] }.compact
+    # "(you)" keeps the note-taker recognizable to the notes model once "You" gives way to a name.
+    labels = { "You" => local.sole["name"]&.then { |name| "#{name} (you)" } }.compact
     if guests.one? && guests.sole["name"].present? && guests.sole["name"] != local.sole["name"]
       labels["Others"] = "#{guests.sole["name"]} (invited)"
     end

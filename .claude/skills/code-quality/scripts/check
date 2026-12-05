@@ -1,0 +1,19 @@
+#!/usr/bin/env ruby
+# Runs the automated half of the code quality check (docs/code-quality.md) and writes what it finds as JSON for
+# report. Run it in the app container from the repository root, with this folder mounted; it needs Postgres for the tests.
+# Through the app's throwaway test containers if it has them, otherwise its compose app service (from compose.dev.yml,
+# under a project name of its own, when the app has one):
+#
+#   CODE_QUALITY_SCRIPTS="<this folder>" script/test-in-containers ruby /code-quality/check [output.json]
+#   docker compose run --rm -v "<this folder>:/code-quality:ro" app ruby /code-quality/check [output.json]
+#
+# Exits 0 once the tools have run, whatever they found. The report decides whether the check passes.
+require "fileutils"
+require_relative "tools"
+
+output = ARGV.fetch(0, "tmp/quality/checks.json")
+result = Quality::Tools.run_all
+
+FileUtils.mkdir_p(File.dirname(output))
+File.write(output, JSON.pretty_generate(findings: result.findings.map(&:to_h), notes: result.notes))
+$stderr.puts "#{result.findings.size} findings written to #{output}"

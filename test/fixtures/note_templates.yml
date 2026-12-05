@@ -1,0 +1,18 @@
+retro:
+  user: one
+  name: Retro
+  sections: |-
+    Went well
+    Didn't go well: and why
+    Try next time
+
+sales:
+  name: Sales call
+  sections: |-
+    Budget
+    Timeline: when they need it by
+
+two_private:
+  user: two
+  name: Two's secret template
+  sections: Confidential section

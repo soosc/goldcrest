@@ -1,6 +1,4 @@
 class Api::V1::RecordingsController < Api::V1::BaseController
-  InvalidJsonField = Class.new(StandardError)
-
   DEFAULT_LIMIT = 25
   MAX_LIMIT = 100
 
@@ -16,31 +14,40 @@ class Api::V1::RecordingsController < Api::V1::BaseController
   end
 
   # Takes multipart form data: one or both audio tracks as WAV files, plus optional title, started_at, notes and the
-  # desktop app's own draft transcript. When the server is set to transcribe on the desktop, transcript_segments carries
-  # the Mac's transcript as a JSON array, and the audio is optional or turned away, as GET /api/v1/settings says.
+  # desktop app's own draft transcript. notes_typed_at_ms is a JSON array saying when each line of notes was typed.
+  # template is a key from GET /api/v1/templates, or empty for none; left out, the owner's default is used. When
+  # the server is set to transcribe on the desktop, transcript_segments carries the Mac's transcript as a JSON array,
+  # and the audio is optional or turned away, as GET /api/v1/settings says.
   def create
     @recording = Current.user.recordings.new(recording_params)
-    @recording.calendar_attendees = json_field(:calendar_attendees) if params.key?(:calendar_attendees)
-    @recording.desktop_transcript = json_field(:transcript_segments) if params.key?(:transcript_segments)
+    @recording.template_key = params[:template].to_s if params.key?(:template)
+    @recording.calendar_attendees = json_param(:calendar_attendees) if params.key?(:calendar_attendees)
+    @recording.desktop_transcript = json_param(:transcript_segments) if params.key?(:transcript_segments)
+    @recording.notes_typed_at_ms = typed_at_times if params.key?(:notes_typed_at_ms)
 
     if @recording.save
       render :show, status: :created, location: api_v1_recording_url(@recording)
     else
       render_error "The recording couldn't be saved.", :unprocessable_content, details: @recording.errors.full_messages
     end
-  rescue InvalidJsonField => error
-    render_error error.message, :bad_request
+  rescue JSON::ParserError => error
+    render_error "Send #{error.message} as a JSON array.", :bad_request
   end
 
   private
-    # A form field sent as nested params isn't JSON text, so it's turned away like text that doesn't parse.
-    def json_field(field)
-      value = params[field]
-      raise JSON::ParserError unless value.is_a?(String)
+    # A form field sent as nested params isn't JSON text, so it's turned away like text that doesn't parse. The error
+    # names the field, for the response.
+    def json_param(name)
+      value = params[name]
+      raise JSON::ParserError, name.to_s unless value.is_a?(String)
 
       JSON.parse(value)
     rescue JSON::ParserError
-      raise InvalidJsonField, "Send #{field} as a JSON array."
+      raise JSON::ParserError, name.to_s
+    end
+
+    def typed_at_times
+      json_param(:notes_typed_at_ms).tap { |times| raise JSON::ParserError, "notes_typed_at_ms" unless times.is_a?(Array) }
     end
 
     def recording_params
