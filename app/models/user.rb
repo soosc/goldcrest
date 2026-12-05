@@ -10,6 +10,8 @@ class User < ApplicationRecord
   has_secure_password
   has_many :sessions, dependent: :destroy
   has_many :api_tokens, dependent: :destroy
+  has_many :oauth_grants, dependent: :destroy
+  has_many :oauth_authorization_codes, dependent: :delete_all
   has_many :device_authorizations, dependent: :destroy
   has_many :recordings, dependent: :destroy
   has_many :note_templates, dependent: :destroy
@@ -87,6 +89,8 @@ class User < ApplicationRecord
       if saved && changed && was_linked
         sessions.destroy_all
         api_tokens.destroy_all
+        oauth_grants.destroy_all
+        oauth_authorization_codes.destroy_all
         device_authorizations.destroy_all
       end
       saved

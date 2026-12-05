@@ -190,14 +190,34 @@ transcribed it), then `summarizing`, then `ready` or `failed`. `transcribed_on` 
 ## Connecting AI tools (MCP)
 
 The server is also a [Model Context Protocol](https://modelcontextprotocol.io) server at `/mcp`, so AI tools such as
-Claude, ChatGPT and Cursor can read your meetings. Make an API token on the **API tokens** page and give the tool the
-address and the token as a Bearer token. For example, in Claude Code:
+Claude, ChatGPT and Cursor can read your meetings. Add the address, like `https://notes.example.com/mcp`, as a custom
+connector in the tool. It opens Goldcrest in your browser: sign in, check where it will send you back to, and click
+**Allow**. In Claude Code:
+
+```sh
+claude mcp add --transport http goldcrest https://notes.example.com/mcp
+```
+
+Tools that can't sign in can use an API token from the **API tokens** page instead, sent as a Bearer token:
 
 ```sh
 claude mcp add --transport http goldcrest https://notes.example.com/mcp --header "Authorization: Bearer goldcrest_..."
 ```
 
-The tools are read-only and only see the token owner's meetings:
+Signing in follows the [MCP authorization spec](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization).
+Goldcrest is its own OAuth authorization server:
+
+- **Discovery.** Protected resource metadata at `/.well-known/oauth-protected-resource/mcp`, and authorization server
+  metadata at `/.well-known/oauth-authorization-server`.
+- **Registration.** Tools register themselves through dynamic client registration at `/oauth/register`.
+- **Sign-in.** Authorization code with PKCE (S256) at `/oauth/authorize`.
+- **Tokens.** `/oauth/token` and `/oauth/revoke`. Access tokens last an hour, and refresh tokens turn over each time
+  they're used and run out after 90 days unused.
+
+OAuth access tokens only work for MCP, not the desktop app's API. Each tool you approve is listed under **Connected
+apps** on the **API tokens** page, where **Disconnect** ends its access at once.
+
+The tools are read-only and only see the signed-in person's meetings:
 
 | Tool | What it does |
 | --- | --- |
@@ -207,7 +227,7 @@ The tools are read-only and only see the token owner's meetings:
 | `list_action_items` | Lists action items, open ones by default, optionally for one owner. |
 
 It speaks MCP's streamable HTTP transport without sessions: each `POST /mcp` carries one JSON-RPC message and gets one
-JSON answer. Revoking the token on the **API tokens** page disconnects the tool.
+JSON answer.
 
 ## Tests and checks
 

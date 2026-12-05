@@ -1,0 +1,9 @@
+<% content_for :title, "Can’t connect this app" %>
+
+<h1>Can’t connect this app</h1>
+<p><%= reason %></p>
+<% if back %>
+  <p><%= link_to "Go back to #{@authorization.destination}", back %></p>
+<% else %>
+  <p><%= link_to "Back to your meetings", root_path %></p>
+<% end %>
