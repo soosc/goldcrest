@@ -8,10 +8,28 @@
 <div class="page-heading">
   <div>
     <h1><%= @recording.title %></h1>
-    <p class="muted"><%= l @recording.held_at, format: :long %> · <%= render "recordings/status", recording: @recording %></p>
+    <p class="muted">
+      <%= l @recording.held_at, format: :long %>
+      <%= "· #{@recording.template_name}" if @recording.template_name %>
+      · <%= render "recordings/status", recording: @recording %>
+    </p>
   </div>
-  <%= button_to "Delete", @recording, method: :delete, class: "button danger", form: { data: { turbo_confirm: "Delete this meeting and its recording?" } } %>
+  <div class="actions">
+    <% if @recording.status == "ready" %>
+      <%= form_with url: recording_rewrite_path(@recording), class: "inline-form rewrite",
+            data: { turbo_confirm: ("This replaces your edits to the notes. Write them again?" if @recording.enhanced_notes_edited_at) } do |form| %>
+        <%= form.label :template, "Template", class: "visually-hidden" %>
+        <%= form.select :template, options_for_select([ [ "Same template", "same" ], [ "No template", "" ] ]) + template_options(Current.user) %>
+        <%= form.submit "Write notes again", class: "button" %>
+      <% end %>
+    <% end %>
+    <%= button_to "Delete", @recording, method: :delete, class: "button danger", form: { data: { turbo_confirm: "Delete this meeting and its recording?" } } %>
+  </div>
 </div>
+
+<% if @recording.attendee_names.any? %>
+  <p class="muted">Calendar attendees · <%= @recording.attendee_names.join(", ") %></p>
+<% end %>
 
 <% case @recording.status %>
 <% when "failed" %>
@@ -20,6 +38,20 @@
     <%= button_to "Try again", recording_processing_path(@recording) %>
   </div>
 <% when "ready" %>
+  <% if @recording.note_blocks.any? %>
+    <section>
+      <div class="section-heading">
+        <h2>Notes</h2>
+        <%= link_to "Edit", edit_recording_notes_path(@recording), class: "button" %>
+      </div>
+      <p class="muted">Your own words are in full color. What Goldcrest added is lighter, with links to where it was said.</p>
+      <% segments = @recording.transcript_segments.to_a %>
+      <% @recording.note_blocks.each do |block| %>
+        <%= note_block(block, segments) %>
+      <% end %>
+    </section>
+  <% end %>
+
   <section>
     <h2>Summary</h2>
     <%= simple_format @recording.summary %>
@@ -54,14 +86,22 @@
   <p class="empty">Transcribing and writing notes. This page updates itself.</p>
 <% end %>
 
+<% if @recording.notes.present? %>
+  <details class="typed-notes">
+    <summary>What you typed</summary>
+    <div class="typed-notes-text"><%= @recording.notes %></div>
+  </details>
+<% end %>
+
 <% if @recording.transcript_segments.any? %>
+  <% labels = @recording.speaker_labels %>
   <section>
     <h2>Transcript</h2>
     <ol class="transcript">
       <% @recording.transcript_segments.each do |segment| %>
-        <li>
+        <li id="<%= dom_id(segment) %>">
           <span class="timestamp"><%= TranscriptSegment.timestamp(segment.starts_at_ms) %></span>
-          <strong><%= segment.speaker %></strong>
+          <strong><%= labels.fetch(segment.speaker, segment.speaker) %></strong>
           <%= segment.text %>
         </li>
       <% end %>

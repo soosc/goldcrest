@@ -1,0 +1,43 @@
+<% content_for :title, "Templates" %>
+
+<div class="page-heading">
+  <div>
+    <h1>Templates</h1>
+    <p>A template sets the outline of a meeting's notes. What you type during the meeting goes under the section it fits.</p>
+  </div>
+  <%= link_to "New template", new_note_template_path, class: "button" %>
+</div>
+
+<%= form_with model: Current.user, url: default_template_path, method: :patch, class: "inline-form" do |form| %>
+  <%= form.label :default_template_key, "New meetings use" %>
+  <%= form.select :default_template_key, template_options(Current.user, selected: Current.user.default_template&.key), include_blank: "No template" %>
+  <%= form.submit "Save" %>
+<% end %>
+
+<% sections = { "Built in" => NoteTemplate::BUILT_IN.values, "For everyone on this server" => @templates.select { it.kind == "server" }, "Yours" => @templates.select { it.kind == "personal" } } %>
+<% sections.each do |heading, templates| %>
+  <section>
+    <h2><%= heading %></h2>
+    <% if templates.empty? %>
+      <p class="muted">None yet.</p>
+    <% end %>
+    <% templates.each do |template| %>
+      <article class="template">
+        <div class="section-heading">
+          <h3><%= template.name %></h3>
+          <% if template.is_a?(NoteTemplate) && (template.kind == "personal" || Current.user.admin?) %>
+            <div class="actions">
+              <%= link_to "Edit", edit_note_template_path(template), class: "link-button" %>
+              <%= button_to "Delete", template, method: :delete, class: "link-button danger", form: { data: { turbo_confirm: "Delete #{template.name}? Meetings written with it keep their notes." } } %>
+            </div>
+          <% end %>
+        </div>
+        <ul class="outline">
+          <% template.outline.each do |heading, guidance| %>
+            <li><%= heading %><%= tag.span(" — #{guidance}", class: "muted") if guidance %></li>
+          <% end %>
+        </ul>
+      </article>
+    <% end %>
+  </section>
+<% end %>

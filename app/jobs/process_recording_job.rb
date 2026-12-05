@@ -8,8 +8,9 @@ class ProcessRecordingJob < ApplicationJob
 
   discard_on ActiveJob::DeserializationError
 
-  def perform(recording)
-    recording.process!
+  # transcribe: false writes the notes again from the transcript the recording has.
+  def perform(recording, transcribe: true)
+    recording.process!(transcribe:)
   rescue Recording::TransientError
     raise if Recording.exists?(recording.id) # retry_on handles these.
   rescue Recording::ProcessingError => error

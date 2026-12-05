@@ -1,0 +1,18 @@
+<%= form_with model: template, class: "stack wide" do |form| %>
+  <%= render "shared/errors", record: template %>
+  <%= form.label :name %>
+  <%= form.text_field :name, maxlength: NoteTemplate::NAME_LENGTH, required: true %>
+  <%= form.label :sections %>
+  <p class="muted">
+    One section per line, in the order you want them. Add guidance for the notes after a colon, like
+    <code>Problems: what's hard for them now, in their own words</code>.
+  </p>
+  <%= form.text_area :sections, rows: 10, maxlength: NoteTemplate::SECTIONS_LENGTH, required: true, class: "notes-editor" %>
+  <% if template.new_record? && Current.user.admin? %>
+    <label class="choice">
+      <%= form.check_box :server_wide %>
+      <span>For everyone on this server</span>
+    </label>
+  <% end %>
+  <%= form.submit "Save" %>
+<% end %>

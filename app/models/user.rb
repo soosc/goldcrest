@@ -12,6 +12,7 @@ class User < ApplicationRecord
   has_many :api_tokens, dependent: :destroy
   has_many :device_authorizations, dependent: :destroy
   has_many :recordings, dependent: :destroy
+  has_many :note_templates, dependent: :destroy
 
   normalizes :email_address, with: ->(e) { e.strip.downcase }
 
@@ -21,6 +22,7 @@ class User < ApplicationRecord
   validates :oidc_subject, allow_nil: true, uniqueness: { scope: :oidc_issuer },
     length: { maximum: OIDC_SUBJECT_LENGTH }, format: { with: /\A[\x21-\x7e]+\z/ }
   validates :oidc_issuer, presence: true, length: { maximum: 2048 }, if: :oidc_subject?
+  validate :default_template_is_usable, if: -> { default_template_key.present? && will_save_change_to_default_template_key? }
 
   # A link to choose a password: an invitation for someone who hasn't joined yet, or a reset for someone who has.
   # Choosing a password changes its salt, which retires the link.
@@ -64,6 +66,11 @@ class User < ApplicationRecord
       end
       user
     end
+  end
+
+  # The template new recordings use unless they ask for another, if it still exists.
+  def default_template
+    NoteTemplate.for(self, default_template_key) if default_template_key.present?
   end
 
   def joined?
@@ -122,6 +129,10 @@ class User < ApplicationRecord
   end
 
   private
+    def default_template_is_usable
+      errors.add(:default_template_key, "isn't a template you can use") unless default_template
+    end
+
     def last_admin?
       admin? && self.class.admins.where.not(id:).none?
     end

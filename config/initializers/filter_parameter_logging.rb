@@ -6,5 +6,9 @@
 Rails.application.config.filter_parameters += [
   :passw, :email, :secret, :token, :_key, :crypt, :salt, :certificate, :otp, :ssn, :cvv, :cvc,
   # What people said and wrote in their meetings. It's private, and a draft transcript can run to hundreds of kilobytes.
-  :notes, :draft_transcript, :oidc_subject, :state, :code
+  :notes, :draft_transcript, :calendar_attendees, :attendee_names, :title,
+  # Organization sign-in: the identity an admin links, and the OpenID Connect callback's state and code.
+  :oidc_subject, :state, :code,
+  # What MCP clients ask about, such as search terms.
+  :arguments
 ]

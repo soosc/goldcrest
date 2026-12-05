@@ -6,6 +6,11 @@ standup:
   summary: The team agreed to ship the upload endpoint this week.
   decisions: ["Ship the upload endpoint this week"]
   follow_ups: ["Who reviews the desktop client?"]
+  notes: "upload endpoint"
+  notes_typed_at_ms: [15000]
+  enhanced_notes:
+    - { style: heading, depth: 0, text: Upload endpoint, from_notes: true, transcript_at_ms: [] }
+    - { style: point, depth: 1, text: Ships this week; Priya writes the desktop client by Friday, from_notes: false, transcript_at_ms: [0, 13000] }
   processed_at: 2026-11-30 09:40:00
 
 pending:
