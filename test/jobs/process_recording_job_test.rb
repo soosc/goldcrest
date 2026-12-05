@@ -38,4 +38,20 @@ class ProcessRecordingJobTest < ActiveJob::TestCase
     assert_equal "failed", recording.reload.status
     assert_includes recording.failure_message, "Try again"
   end
+
+  test "stops quietly when the recording is deleted while it's processed" do
+    [ Recording::TransientError.new("busy"), Recording::ProcessingError.new("no"), ArgumentError.new("gone") ].each do |error|
+      recording = users(:one).recordings.create!(microphone_audio: wav_blob([ 2, 1000 ]))
+      transcriber = FakeTranscriber.new
+      transcriber.define_singleton_method(:transcribe) do |_wav|
+        recording.destroy!
+        raise error
+      end
+
+      assert_no_enqueued_jobs(only: ProcessRecordingJob) do
+        with_providers(transcriber:) { ProcessRecordingJob.perform_now(recording) }
+      end
+      assert_not Recording.exists?(recording.id), error.class.name
+    end
+  end
 end

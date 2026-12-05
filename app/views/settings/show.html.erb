@@ -40,6 +40,12 @@
     <%= form.label :retention_days, "Days to keep recordings on the server" %>
     <%= form.number_field :retention_days, min: ServerSetting::RETENTION_INTERVAL.min, max: ServerSetting::RETENTION_INTERVAL.max, step: 1 %>
     <p class="muted">Leave blank to keep recordings until someone deletes them. With a limit, the daily cleanup permanently deletes server copies of audio, transcripts and notes based on the upload date.</p>
+    <% if @settings.errors.of_kind?(:base, :purge_unconfirmed) %>
+      <label class="choice">
+        <%= form.check_box :purge_confirmed %>
+        <span><strong>Delete <%= pluralize @settings.recordings_past_retention, "recording" %> at the next cleanup</strong></span>
+      </label>
+    <% end %>
   </fieldset>
 
   <%= form.submit "Save" %>
