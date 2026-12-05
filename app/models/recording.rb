@@ -16,6 +16,9 @@ class Recording < ApplicationRecord
   # Five hours of speech is a few thousand segments.
   MAX_DESKTOP_SEGMENTS = 20_000
   MAX_SEGMENT_MS = 1.day.in_milliseconds
+  # Notes this long are a few thousand lines.
+  MAX_NOTE_LINES = 10_000
+  ENHANCED_NOTES_TEXT_LENGTH = 200_000
 
   belongs_to :user
   has_one_attached :microphone_audio
@@ -24,12 +27,16 @@ class Recording < ApplicationRecord
   has_many :action_items, -> { order(:position) }, dependent: :delete_all
 
   normalizes :title, with: ->(title) { title.squish }
+  # Anything that isn't a time becomes null, so a bad entry loses its time rather than shifting the lines after it.
+  normalizes :notes_typed_at_ms, with: ->(times) { Array(times).map { |ms| Integer(ms, exception: false)&.clamp(0, MAX_SEGMENT_MS) } }
 
   attribute :title, default: DEFAULT_TITLE
 
   validates :title, presence: true, length: { maximum: TITLE_LENGTH }
   validates :notes, length: { maximum: NOTES_LENGTH }
   validates :draft_transcript, length: { maximum: DRAFT_TRANSCRIPT_LENGTH }
+  validates :notes_typed_at_ms, length: { maximum: MAX_NOTE_LINES }
+  validates :enhanced_notes, length: { maximum: NoteBlock::MAX_BLOCKS }
   validates :status, inclusion: { in: STATUSES }
   validates :transcribed_on, inclusion: { in: ServerSetting::TRANSCRIPTION_LOCATIONS }
   validate :has_audio, on: :create
@@ -57,6 +64,36 @@ class Recording < ApplicationRecord
 
   def audio_tracks
     TRACKS.keys.map { |name| public_send(name) }.select(&:attached?)
+  end
+
+  def note_blocks
+    enhanced_notes.map { |block| NoteBlock.load(block) }
+  end
+
+  # The enhanced notes as the plain text people edit.
+  def enhanced_notes_text
+    note_blocks.map(&:to_line).join("\n")
+  end
+
+  # Replaces the enhanced notes with the owner's edited text. The lines they changed become theirs.
+  def edit_enhanced_notes(text)
+    if text.to_s.length > ENHANCED_NOTES_TEXT_LENGTH
+      errors.add(:enhanced_notes, "are too long. Keep them under #{ENHANCED_NOTES_TEXT_LENGTH.to_fs(:delimited)} characters.")
+      return false
+    end
+
+    update(enhanced_notes: NoteBlock.parse(text, note_blocks).map(&:to_h), enhanced_notes_edited_at: Time.current)
+  end
+
+  # The typed notes for the notes model, each line led by the time it was written when the desktop app said, such as
+  # "[12:04] pricing?".
+  def timed_notes
+    return notes if notes.blank?
+
+    notes.split("\n").each_with_index.map do |line, index|
+      typed_at = notes_typed_at_ms[index]
+      typed_at && line.present? ? "[#{TranscriptSegment.timestamp(typed_at)}] #{line}" : line
+    end.join("\n")
   end
 
   # The transcript the desktop app made on the Mac, as an array of hashes with speaker, starts_at_ms, ends_at_ms and

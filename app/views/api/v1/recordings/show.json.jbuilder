@@ -1,5 +1,14 @@
 json.recording do
   json.partial! "api/v1/recordings/recording", recording: @recording
+  json.notes @recording.notes
+  json.enhanced_notes @recording.note_blocks do |block|
+    json.style block.style
+    json.depth block.depth
+    json.text block.text
+    json.from_notes block.from_notes
+    json.transcript_at_ms block.transcript_at_ms
+  end
+  json.enhanced_notes_edited_at @recording.enhanced_notes_edited_at
   json.summary @recording.summary
   json.decisions @recording.decisions
   json.follow_ups @recording.follow_ups
