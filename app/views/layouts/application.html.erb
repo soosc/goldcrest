@@ -31,6 +31,7 @@
           <%= link_to "Meetings", recordings_path %>
           <%= link_to "Upload", new_recording_path %>
           <%= link_to "Templates", note_templates_path %>
+          <%= link_to "Calendar", google_calendar_path if Rails.configuration.x.google_calendar %>
           <%= link_to "API tokens", api_tokens_path %>
           <%= link_to "People", users_path if Current.user.admin? %>
           <%= link_to "Settings", settings_path if Current.user.admin? %>

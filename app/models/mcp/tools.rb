@@ -3,12 +3,14 @@
 # MCP asks; bad arguments are a JSON-RPC error.
 class Mcp::Tools
   DEFAULT_LIMIT = 20
+  SEARCH_LIMIT = 10
   MAX_LIMIT = 50
   MAX_ACTION_ITEMS = 200
   QUERY_LENGTH = 200
-  SNIPPET_RADIUS = 100
   # Enough for a few hours of meeting without flooding the model's context.
   MAX_TRANSCRIPT_SEGMENTS = 5_000
+  # get_transcript's page of lines, about half an hour of conversation.
+  TRANSCRIPT_PAGE = 400
 
   READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }.freeze
   LIMIT = { type: "integer", minimum: 1, maximum: MAX_LIMIT, description: "How many to return, newest first. Defaults to #{DEFAULT_LIMIT}." }.freeze
@@ -32,12 +34,17 @@ class Mcp::Tools
     {
       name: "search_meetings",
       title: "Search meetings",
-      description: "Finds the user's meetings whose title, summary, typed notes or transcript contain the words given, newest first, each with a snippet of where they matched.",
+      description: "Searches the user's meetings: titles, summaries, decisions, follow-ups, written-up notes, typed notes and transcripts. " \
+        "Best matches first. Each meeting lists what matched: highlighted notes (**like this**), note lines with the transcript moments they cite, " \
+        "and transcript passages with the lines around them and a url to that moment. Search again with other words if the first try misses.",
       inputSchema: {
         type: "object",
         properties: {
-          query: { type: "string", minLength: 1, maxLength: QUERY_LENGTH, description: "The words to look for, matched as a phrase, ignoring case." },
-          limit: LIMIT
+          query: { type: "string", minLength: 1, maxLength: Recording::Search::QUERY_LENGTH,
+            description: "Words to find, in any order and any form (\"priced\" finds \"pricing\"). Use \"quotes\" for a phrase, OR for either word, and -word to leave one out." },
+          after: { type: "string", format: "date", description: "Only meetings on or after this date, as YYYY-MM-DD." },
+          before: { type: "string", format: "date", description: "Only meetings before this date, as YYYY-MM-DD." },
+          limit: { type: "integer", minimum: 1, maximum: MAX_LIMIT, description: "How many meetings to return. Defaults to #{SEARCH_LIMIT}." }
         },
         required: %w[ query ],
         additionalProperties: false
@@ -52,7 +59,24 @@ class Mcp::Tools
         type: "object",
         properties: {
           id: { type: "integer", description: "The meeting's id, from list_meetings or search_meetings." },
-          include_transcript: { type: "boolean", description: "Also return the transcript, which can be long. Defaults to false." }
+          include_transcript: { type: "boolean", description: "Also return the whole transcript, which can be long. Defaults to false. To read part of it, use get_transcript." }
+        },
+        required: %w[ id ],
+        additionalProperties: false
+      },
+      annotations: READ_ONLY
+    },
+    {
+      name: "get_transcript",
+      title: "Read a transcript",
+      description: "Returns part of one meeting's transcript, each line with its time and speaker, such as the minutes around a passage search_meetings found. " \
+        "Returns up to #{TRANSCRIPT_PAGE} lines; next_from says where to carry on.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          id: { type: "integer", description: "The meeting's id." },
+          from: { type: "string", description: "Where to start, as a time into the meeting like 12:04 or 1:02:30. Defaults to the start." },
+          to: { type: "string", description: "Where to stop, as a time into the meeting. Defaults to the end." }
         },
         required: %w[ id ],
         additionalProperties: false
@@ -88,6 +112,7 @@ class Mcp::Tools
       when "list_meetings" then list_meetings(arguments)
       when "search_meetings" then search_meetings(arguments)
       when "get_meeting" then get_meeting(arguments)
+      when "get_transcript" then get_transcript(arguments)
       when "list_action_items" then list_action_items(arguments)
       else raise Mcp::Server::Error.new(Mcp::Server::INVALID_PARAMS, "Unknown tool: #{name.to_s.truncate(100)}")
       end
@@ -98,22 +123,22 @@ class Mcp::Tools
 
   private
     def list_meetings(arguments)
-      recordings = @user.recordings.newest_first.limit(limit(arguments))
+      { meetings: dated(@user.recordings.newest_first.limit(limit(arguments)), arguments).map { |recording| meeting_summary(recording) } }
+    end
+
+    def dated(recordings, arguments)
       recordings = recordings.where("COALESCE(started_at, recordings.created_at) >= ?", date(arguments, "after")) if arguments["after"].present?
       recordings = recordings.where("COALESCE(started_at, recordings.created_at) < ?", date(arguments, "before")) if arguments["before"].present?
-      { meetings: recordings.map { |recording| meeting_summary(recording) } }
+      recordings
     end
 
     def search_meetings(arguments)
       query = arguments["query"].to_s.squish
-      raise invalid("query must be between 1 and #{QUERY_LENGTH} characters.") unless query.length.between?(1, QUERY_LENGTH)
+      raise invalid("query must be between 1 and #{Recording::Search::QUERY_LENGTH} characters.") unless query.length.between?(1, Recording::Search::QUERY_LENGTH)
 
-      pattern = "%#{Recording.sanitize_sql_like(query)}%"
-      recordings = @user.recordings.newest_first.limit(limit(arguments)).where(<<~SQL.squish, pattern:)
-        recordings.title ILIKE :pattern OR recordings.summary ILIKE :pattern OR recordings.notes ILIKE :pattern
-          OR EXISTS (SELECT 1 FROM transcript_segments WHERE transcript_segments.recording_id = recordings.id AND transcript_segments.text ILIKE :pattern)
-      SQL
-      { meetings: recordings.map { |recording| meeting_summary(recording).merge(match: snippet(recording, query, pattern)) } }
+      limit = Integer(arguments["limit"], exception: false)&.clamp(1, MAX_LIMIT) || SEARCH_LIMIT
+      results = Recording::Search.new(dated(@user.recordings, arguments), query).results(limit:)
+      { meetings: results.map { |result| meeting_summary(result.recording).merge(matches: result.matches.map { |match| linked(result.recording, match) }) } }
     end
 
     def get_meeting(arguments)
@@ -135,6 +160,24 @@ class Mcp::Tools
       )
       meeting[:transcript] = transcript(recording) if arguments["include_transcript"] == true
       { meeting: }
+    end
+
+    def get_transcript(arguments)
+      id = Integer(arguments["id"], exception: false)
+      raise invalid("id must be a meeting's id.") unless id
+
+      recording = @user.recordings.find(id)
+      from, to = time(arguments, "from"), time(arguments, "to")
+      segments = recording.transcript_segments
+      segments = segments.where(starts_at_ms: from..) if from
+      segments = segments.where(starts_at_ms: ..to) if to
+      page = segments.limit(TRANSCRIPT_PAGE + 1).to_a
+      labels = recording.speaker_labels
+      lines = page.first(TRANSCRIPT_PAGE).map do |segment|
+        "[#{TranscriptSegment.timestamp(segment.starts_at_ms)}] #{labels.fetch(segment.speaker, segment.speaker)}: #{segment.text}"
+      end
+      next_from = TranscriptSegment.timestamp(page.last.starts_at_ms) if page.size > TRANSCRIPT_PAGE
+      { meeting: meeting_summary(recording), transcript: lines.join("\n"), next_from: }
     end
 
     def list_action_items(arguments)
@@ -188,25 +231,12 @@ class Mcp::Tools
       end.join("\n")
     end
 
-    # Where a search matched: the first of the title, summary, typed notes or a transcript line to contain the query,
-    # cut down to the words around it.
-    def snippet(recording, query, pattern)
-      field, text = { "title" => recording.title, "summary" => recording.summary, "typed notes" => recording.notes }
-        .find { |_field, value| value.to_s.downcase.include?(query.downcase) }
-      unless text
-        segment = recording.transcript_segments.where("text ILIKE ?", pattern).first
-        return unless segment
+    # A search match as the tool returns it: a transcript passage gets a url to that moment on the meeting page.
+    def linked(recording, match)
+      segment = match[:segment]
+      return match unless segment
 
-        field, text = "transcript at #{TranscriptSegment.timestamp(segment.starts_at_ms)}", segment.text
-      end
-      { field:, text: excerpt(text, query) }
-    end
-
-    def excerpt(text, query)
-      at = text.downcase.index(query.downcase).to_i
-      start = [ at - SNIPPET_RADIUS, 0 ].max
-      finish = at + query.length + SNIPPET_RADIUS
-      [ ("…" if start.positive?), text[start...finish].squish, ("…" if finish < text.length) ].join
+      match.except(:segment).merge(url: "#{@recording_url.call(recording)}##{ActionView::RecordIdentifier.dom_id(segment)}")
     end
 
     def limit(arguments)
@@ -217,6 +247,17 @@ class Mcp::Tools
       Date.iso8601(arguments[name].to_s).beginning_of_day
     rescue Date::Error
       raise invalid("#{name} must be a date like 2026-12-04.")
+    end
+
+    # A time into the meeting, like 12:04 or 1:02:30, in milliseconds.
+    def time(arguments, name)
+      value = arguments[name].to_s.strip
+      return if value.empty?
+
+      parts = value.split(":")
+      raise invalid("#{name} must be a time into the meeting like 12:04 or 1:02:30.") unless parts.size.between?(1, 3) && parts.all?(/\A\d{1,6}\z/)
+
+      parts.map(&:to_i).reduce(0) { |total, part| (total * 60) + part }.clamp(0, 1.day.to_i) * 1000
     end
 
     def invalid(message)

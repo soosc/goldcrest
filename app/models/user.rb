@@ -15,6 +15,7 @@ class User < ApplicationRecord
   has_many :device_authorizations, dependent: :destroy
   has_many :recordings, dependent: :destroy
   has_many :note_templates, dependent: :destroy
+  has_one :google_calendar_connection, dependent: :destroy
 
   normalizes :email_address, with: ->(e) { e.strip.downcase }
 

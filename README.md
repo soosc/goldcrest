@@ -85,6 +85,37 @@ browser opened by the desktop app. The binding uses the issuer and subject. Pass
 Changing or removing an existing binding revokes the person's Goldcrest sessions, API tokens and approved device
 requests. Remove the person in **People** to deprovision their local account.
 
+### Google Calendar
+
+People can connect their Google Calendar on the server's **Calendar** page, so the desktop app knows which meeting
+they're recording, with its title and who was invited, even when the Mac's Calendar app doesn't have their Google
+account. Goldcrest reads events on their primary calendar with the read-only events scope, and nothing else.
+
+In the Google Cloud console, for the project your organization uses:
+
+1. Turn on the **Google Calendar API**.
+2. On the **OAuth consent screen**, choose **Internal** for a Google Workspace organization, so only its accounts
+   can connect and Google doesn't need to verify the app. Add the `openid`, `email` and
+   `https://www.googleapis.com/auth/calendar.events.readonly` scopes.
+3. Create an **OAuth client ID** of type **Web application**, with your public Goldcrest URL followed by
+   `/auth/google/callback` as an authorized redirect URI.
+
+Set these on the server and restart it. The **Calendar** page and its menu item appear once they're set.
+
+| Variable | Value |
+| --- | --- |
+| `GOOGLE_CLIENT_ID` | The OAuth client ID. |
+| `GOOGLE_CLIENT_SECRET` | The client secret. |
+| `GOOGLE_CALLBACK_URL` | The registered HTTPS redirect URI. |
+| `GOOGLE_WORKSPACE_DOMAIN` | Optional. Only accounts in this Workspace domain, like `example.com`, can connect. |
+
+The server keeps each person's refresh token encrypted with Active Record encryption, under keys derived from
+`SECRET_KEY_BASE`. To keep them under keys of their own, set `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY`,
+`ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY` and `ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT` (generate them with
+`bin/rails db:encryption:init`) before anyone connects; changing the keys later means everyone connects again.
+Disconnecting on the **Calendar** page deletes the token. If someone removes Goldcrest's access in their Google
+account, the server forgets the token the next time the desktop app asks for events.
+
 ### Recording retention and usage
 
 Set **Days to keep recordings on the server** in **Settings** to enable daily cleanup at 03:15 UTC in production
@@ -122,6 +153,9 @@ that server.
 | OpenRouter API key | `openrouter.api_key` | `OPENROUTER_API_KEY` | none; required |
 | Transcription model | `openrouter.transcription_model` | `OPENROUTER_TRANSCRIPTION_MODEL` | `openai/gpt-transcribe` |
 | Notes model | `openrouter.notes_model` | `OPENROUTER_NOTES_MODEL` | `openai/gpt-6.2-sol` |
+| Single sign-on | | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_CALLBACK_URL` | off; see [Single sign-on](#single-sign-on) |
+| Google Calendar | | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`, `GOOGLE_WORKSPACE_DOMAIN` | off; see [Google Calendar](#google-calendar) |
+| Encryption keys for stored tokens | | `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY`, `ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY`, `ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT` | derived from `SECRET_KEY_BASE` |
 
 Models use OpenRouter's names, from [openrouter.ai/models](https://openrouter.ai/models). The notes model must support
 structured outputs, and requests only go to providers that honor them. For more careful notes at about four times the
@@ -160,6 +194,7 @@ Every request sends an API token as `Authorization: Bearer goldcrest_...`, excep
 | `GET /api/v1/recordings/:id` | Returns one recording's status, notes, action items and transcript. `template_name` is the template its notes follow; `notes` is what was typed; `enhanced_notes` is the notes written around it, as blocks with `style` (`heading`, `point` or `paragraph`), `depth` (0–2), `text`, `from_notes` (whether the words are the person's own) and `transcript_at_ms` (the moments it draws on). |
 | `POST /api/v1/recordings` | Uploads a meeting as multipart form data (fields below). |
 | `POST /api/v1/meeting_brief` | Finds up to five recent meetings for pre-meeting preparation. |
+| `GET /api/v1/calendar_events?from=&until=` | Lists the timed events on the person's connected Google Calendar between two times in seconds since 1970 (by default from 12 hours ago to a day ahead, at most 7 days), each with `title`, `starts_at`, `ends_at`, `agenda` and `attendees` (`name` and `current_user`). `connected` is false when no calendar is connected or its access ended. |
 
 The brief endpoint takes a JSON object with a `title` and optional `attendee_names` containing the upcoming
 meeting's guests. It returns short summaries and open action items from the signed-in user's completed meetings
@@ -222,9 +257,14 @@ The tools are read-only and only see the signed-in person's meetings:
 | Tool | What it does |
 | --- | --- |
 | `list_meetings` | Lists meetings, newest first, optionally between two dates. |
-| `search_meetings` | Finds meetings whose title, summary, typed notes or transcript contain some words, with a snippet of each match. |
+| `search_meetings` | Searches titles, summaries, decisions, written-up notes, typed notes and transcripts, best matches first. Each meeting lists what matched: highlighted notes, note lines with the moments they cite, and transcript passages with the lines around them and a link to that moment. |
 | `get_meeting` | Returns a meeting's summary, decisions, action items, follow-ups, written-up notes and typed notes, and its transcript if asked. |
+| `get_transcript` | Returns part of a meeting's transcript, such as the minutes around a passage, a page at a time. |
 | `list_action_items` | Lists action items, open ones by default, optionally for one owner. |
+
+Searches use Postgres full-text search: words match in any order and form (“priced” finds “pricing”), and a query
+can use “quoted phrases”, `OR` and `-word`. The AI tool does the reasoning; Goldcrest finds the passages and links to
+them, so answers can cite the meeting and the moment.
 
 It speaks MCP's streamable HTTP transport without sessions: each `POST /mcp` carries one JSON-RPC message and gets one
 JSON answer.

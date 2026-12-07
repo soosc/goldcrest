@@ -86,6 +86,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_090000) do
     t.index ["user_id"], name: "index_device_authorizations_on_user_id"
   end
 
+  create_table "google_calendar_connections", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "email", null: false
+    t.text "refresh_token", null: false
+    t.text "access_token"
+    t.datetime "access_token_expires_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_google_calendar_connections_on_user_id", unique: true
+  end
+
   create_table "note_templates", force: :cascade do |t|
     t.bigint "user_id"
     t.string "name", null: false
@@ -152,6 +163,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_090000) do
     t.datetime "enhanced_notes_edited_at"
     t.string "template_name"
     t.text "template_sections"
+    t.index "(((((setweight(to_tsvector('english'::regconfig, (title)::text), 'A'::\"char\") || setweight(to_tsvector('english'::regconfig, COALESCE(summary, ''::text)), 'B'::\"char\")) || setweight(to_tsvector('english'::regconfig, COALESCE(notes, ''::text)), 'B'::\"char\")) || setweight(to_tsvector('english'::regconfig, jsonb_path_query_array(enhanced_notes, '$[*].\"text\"'::jsonpath)), 'B'::\"char\")) || setweight(to_tsvector('english'::regconfig, (decisions || follow_ups)), 'C'::\"char\")))", name: "index_recordings_on_search", using: :gin
     t.index ["created_at"], name: "index_recordings_on_created_at"
     t.index ["user_id", "created_at"], name: "index_recordings_on_user_id_and_created_at"
   end
@@ -183,6 +195,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_090000) do
     t.text "text", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.index "to_tsvector('english'::regconfig, text)", name: "index_transcript_segments_on_search", using: :gin
     t.index ["recording_id", "starts_at_ms"], name: "index_transcript_segments_on_recording_id_and_starts_at_ms"
   end
 
@@ -207,6 +220,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_090000) do
   add_foreign_key "api_tokens", "oauth_grants"
   add_foreign_key "api_tokens", "users"
   add_foreign_key "device_authorizations", "users"
+  add_foreign_key "google_calendar_connections", "users"
   add_foreign_key "note_templates", "users"
   add_foreign_key "oauth_authorization_codes", "oauth_clients"
   add_foreign_key "oauth_authorization_codes", "users"

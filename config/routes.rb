@@ -10,6 +10,8 @@ Rails.application.routes.draw do
   end
   get "auth/organization/callback", to: "oidc_sessions#create"
   get "auth/failure", to: "oidc_sessions#failure"
+  get "auth/google/callback", to: "google_calendars#create"
+  resource :google_calendar, only: %i[ show destroy ], path: "calendar"
   resources :invitations, only: %i[ show update ], param: :token
   resource :settings, only: %i[ show update ]
   resources :note_templates, path: "templates", except: :show
@@ -30,6 +32,7 @@ Rails.application.routes.draw do
       resources :device_authorizations, only: :create
       resource :device_token, only: :create
       resource :meeting_brief, only: :create
+      resources :calendar_events, only: :index
       resources :recordings, only: %i[ index show create ] do
         resource :processing, only: :create, module: :recordings
       end

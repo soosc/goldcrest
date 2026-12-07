@@ -22,6 +22,7 @@ require_relative "test_helpers/session_test_helper"
 require_relative "test_helpers/api_token_test_helper"
 require_relative "test_helpers/audio_test_helper"
 require_relative "test_helpers/openrouter_test_helper"
+require_relative "test_helpers/google_calendar_test_helper"
 require_relative "test_helpers/oauth_test_helper"
 
 module ActiveSupport

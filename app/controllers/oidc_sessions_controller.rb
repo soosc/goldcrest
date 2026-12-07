@@ -27,7 +27,11 @@ class OidcSessionsController < ApplicationController
   end
 
   def failure
-    redirect_to new_session_path, alert: "Organization sign-in didn’t finish. Try again or sign in with your password."
+    if params[:strategy] == "google" && authenticated?
+      redirect_to google_calendar_path, alert: "Connecting Google Calendar didn’t finish. Try again."
+    else
+      redirect_to new_session_path, alert: "Organization sign-in didn’t finish. Try again or sign in with your password."
+    end
   end
 
   private
