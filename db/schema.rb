@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -81,6 +81,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090000) do
     t.index ["expires_at"], name: "index_device_authorizations_on_expires_at"
     t.index ["user_code"], name: "index_device_authorizations_on_user_code", unique: true
     t.index ["user_id"], name: "index_device_authorizations_on_user_id"
+  end
+
+  create_table "google_calendar_connections", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "email", null: false
+    t.text "refresh_token", null: false
+    t.text "access_token"
+    t.datetime "access_token_expires_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_google_calendar_connections_on_user_id", unique: true
   end
 
   create_table "note_templates", force: :cascade do |t|
@@ -169,6 +180,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090000) do
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "api_tokens", "users"
   add_foreign_key "device_authorizations", "users"
+  add_foreign_key "google_calendar_connections", "users"
   add_foreign_key "note_templates", "users"
   add_foreign_key "recordings", "users"
   add_foreign_key "sessions", "users"
