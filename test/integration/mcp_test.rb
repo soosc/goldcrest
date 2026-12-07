@@ -5,7 +5,8 @@ class McpTest < ActionDispatch::IntegrationTest
     post mcp_path, params: { jsonrpc: "2.0", id: 1, method: "ping" }.to_json, headers: { "Content-Type" => "application/json" }
 
     assert_response :unauthorized
-    assert_equal 'Bearer realm="Goldcrest"', response.headers["WWW-Authenticate"]
+    assert_equal 'Bearer realm="Goldcrest", resource_metadata="http://www.example.com/.well-known/oauth-protected-resource/mcp"',
+      response.headers["WWW-Authenticate"]
   end
 
   test "initializes with the version the client asks for, or the newest it knows" do

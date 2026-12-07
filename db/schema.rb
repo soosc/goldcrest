@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -62,6 +62,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_100000) do
     t.datetime "last_used_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "oauth_grant_id"
+    t.datetime "expires_at"
+    t.index ["oauth_grant_id"], name: "index_api_tokens_on_oauth_grant_id"
     t.index ["token_digest"], name: "index_api_tokens_on_token_digest", unique: true
     t.index ["user_id"], name: "index_api_tokens_on_user_id"
   end
@@ -101,6 +104,42 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_100000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["user_id", "name"], name: "index_note_templates_on_user_id_and_name", unique: true, nulls_not_distinct: true
+  end
+
+  create_table "oauth_authorization_codes", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "oauth_client_id", null: false
+    t.string "code_digest", null: false
+    t.string "code_challenge", null: false
+    t.string "redirect_uri", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["code_digest"], name: "index_oauth_authorization_codes_on_code_digest", unique: true
+    t.index ["oauth_client_id"], name: "index_oauth_authorization_codes_on_oauth_client_id"
+    t.index ["user_id"], name: "index_oauth_authorization_codes_on_user_id"
+  end
+
+  create_table "oauth_clients", force: :cascade do |t|
+    t.string "client_id", null: false
+    t.string "name", null: false
+    t.jsonb "redirect_uris", default: [], null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["client_id"], name: "index_oauth_clients_on_client_id", unique: true
+  end
+
+  create_table "oauth_grants", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "oauth_client_id", null: false
+    t.string "refresh_token_digest", null: false
+    t.datetime "refresh_token_expires_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["oauth_client_id"], name: "index_oauth_grants_on_oauth_client_id"
+    t.index ["refresh_token_digest"], name: "index_oauth_grants_on_refresh_token_digest", unique: true
+    t.index ["user_id", "oauth_client_id"], name: "index_oauth_grants_on_user_id_and_oauth_client_id", unique: true
+    t.index ["user_id"], name: "index_oauth_grants_on_user_id"
   end
 
   create_table "recordings", force: :cascade do |t|
@@ -178,10 +217,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_100000) do
   add_foreign_key "action_items", "recordings"
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "api_tokens", "oauth_grants"
   add_foreign_key "api_tokens", "users"
   add_foreign_key "device_authorizations", "users"
   add_foreign_key "google_calendar_connections", "users"
   add_foreign_key "note_templates", "users"
+  add_foreign_key "oauth_authorization_codes", "oauth_clients"
+  add_foreign_key "oauth_authorization_codes", "users"
+  add_foreign_key "oauth_grants", "oauth_clients"
+  add_foreign_key "oauth_grants", "users"
   add_foreign_key "recordings", "users"
   add_foreign_key "sessions", "users"
   add_foreign_key "transcript_segments", "recordings"
