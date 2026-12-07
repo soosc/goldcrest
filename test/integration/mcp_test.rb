@@ -29,7 +29,7 @@ class McpTest < ActionDispatch::IntegrationTest
   test "lists read-only tools" do
     tools = rpc("tools/list")["tools"]
 
-    assert_equal %w[ list_meetings search_meetings get_meeting list_action_items ], tools.pluck("name")
+    assert_equal %w[ list_meetings search_meetings get_meeting get_transcript list_action_items ], tools.pluck("name")
     assert tools.all? { it.dig("annotations", "readOnlyHint") }
     assert tools.all? { it.dig("inputSchema", "type") == "object" }
   end
@@ -44,14 +44,28 @@ class McpTest < ActionDispatch::IntegrationTest
     assert_equal [ "Weekly standup" ], titles
   end
 
-  test "searches the user's titles, summaries, notes and transcripts, with a snippet of the match" do
-    recordings(:standup).update!(notes: "Remember the 100% coverage_goal")
+  test "searches the user's meetings, with links to the transcript passages that matched" do
+    meeting = tool("search_meetings", query: "client friday")["meetings"].sole
+    passage = meeting["matches"].find { it["field"] == "transcript" }
 
-    assert_equal [ "summary" ], tool("search_meetings", query: "upload endpoint")["meetings"].map { it.dig("match", "field") }
-    assert_equal "transcript at 00:12", tool("search_meetings", query: "desktop client by friday")["meetings"].sole.dig("match", "field")
-    assert_equal "typed notes", tool("search_meetings", query: "100% coverage_goal")["meetings"].sole.dig("match", "field")
-    assert_empty tool("search_meetings", query: "100% coverage goal")["meetings"]
+    assert_equal recordings(:standup).id, meeting["id"]
+    assert_equal "#{recording_url(recordings(:standup))}#transcript_segment_#{transcript_segments(:standup_reply).id}", passage["url"]
+    assert_not passage.key?("segment")
+    assert_empty tool("search_meetings", query: "friday", before: "2026-11-01")["meetings"]
     assert_empty tool("search_meetings", query: "confidential")["meetings"]
+  end
+
+  test "reads part of a transcript, a page at a time" do
+    result = tool("get_transcript", id: recordings(:standup).id, from: "0:10")
+    assert_equal "[00:12] Others: Agreed, I'll write the desktop client by Friday.", result["transcript"]
+    assert_nil result["next_from"]
+
+    stub_const(Mcp::Tools, :TRANSCRIPT_PAGE, 1) do
+      result = tool("get_transcript", id: recordings(:standup).id, to: "1:00")
+      assert_equal [ "[00:00] You: Let's ship the upload endpoint this week.", "00:12" ], result.values_at("transcript", "next_from")
+    end
+
+    assert rpc("tools/call", name: "get_transcript", arguments: { id: recordings(:other_users).id })["isError"]
   end
 
   test "gets a meeting's notes, and its transcript only when asked" do
@@ -102,6 +116,7 @@ class McpTest < ActionDispatch::IntegrationTest
       [ "tools/call", { name: "list_meetings", arguments: { after: "last week" } } ] => Mcp::Server::INVALID_PARAMS,
       [ "tools/call", { name: "list_action_items", arguments: { status: "late" } } ] => Mcp::Server::INVALID_PARAMS,
       [ "tools/call", { name: "get_meeting", arguments: { id: "abc" } } ] => Mcp::Server::INVALID_PARAMS,
+      [ "tools/call", { name: "get_transcript", arguments: { id: recordings(:standup).id, from: "noon" } } ] => Mcp::Server::INVALID_PARAMS,
       [ "resources/list", {} ] => Mcp::Server::METHOD_NOT_FOUND
     }.each do |(method, params), code|
       post mcp_path, params: { jsonrpc: "2.0", id: 7, method:, params: }.to_json, headers: mcp_headers

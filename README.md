@@ -237,9 +237,14 @@ The tools are read-only and only see the token owner's meetings:
 | Tool | What it does |
 | --- | --- |
 | `list_meetings` | Lists meetings, newest first, optionally between two dates. |
-| `search_meetings` | Finds meetings whose title, summary, typed notes or transcript contain some words, with a snippet of each match. |
+| `search_meetings` | Searches titles, summaries, decisions, written-up notes, typed notes and transcripts, best matches first. Each meeting lists what matched: highlighted notes, note lines with the moments they cite, and transcript passages with the lines around them and a link to that moment. |
 | `get_meeting` | Returns a meeting's summary, decisions, action items, follow-ups, written-up notes and typed notes, and its transcript if asked. |
+| `get_transcript` | Returns part of a meeting's transcript, such as the minutes around a passage, a page at a time. |
 | `list_action_items` | Lists action items, open ones by default, optionally for one owner. |
+
+Searches use Postgres full-text search: words match in any order and form (“priced” finds “pricing”), and a query
+can use “quoted phrases”, `OR` and `-word`. The AI tool does the reasoning; Goldcrest finds the passages and links to
+them, so answers can cite the meeting and the moment.
 
 It speaks MCP's streamable HTTP transport without sessions: each `POST /mcp` carries one JSON-RPC message and gets one
 JSON answer. Revoking the token on the **API tokens** page disconnects the tool.
