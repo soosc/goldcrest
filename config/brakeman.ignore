@@ -1,0 +1,11 @@
+{
+  "ignored_warnings": [
+    {
+      "warning_type": "Redirect",
+      "fingerprint": "a4cfbf8b2903c047c390ce6f13ca06762c7d8e641b6f1802472ead00a6acf150",
+      "file": "app/controllers/oauth/authorizations_controller.rb",
+      "note": "OAuth's answer to an app after the person clicks Allow or Deny on a CSRF-protected form. The address is one the app registered or lists in its metadata document, checked by OauthAuthorizationRequest#redirect_uri, and the page showed it before they chose. Requests with problems are explained on the page instead of redirecting."
+    }
+  ],
+  "brakeman_version": "8.1.1"
+}

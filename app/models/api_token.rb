@@ -1,11 +1,16 @@
 # Lets a machine client, such as the desktop recorder, act for its user. Only a digest is stored; the token itself is
-# shown once, when it's made.
+# shown once, when it's made. Tokens that belong to an OAuth grant are an app's access tokens: they expire, and only
+# the MCP server takes them.
 class ApiToken < ApplicationRecord
   PREFIX = "goldcrest_".freeze
   MAX_PER_USER = 25
   LAST_USED_RESOLUTION = 1.minute
 
   belongs_to :user
+  belongs_to :oauth_grant, optional: true
+
+  # The tokens people make themselves on the API tokens page.
+  scope :personal, -> { where(oauth_grant_id: nil) }
 
   attr_reader :plaintext
 
@@ -16,10 +21,12 @@ class ApiToken < ApplicationRecord
 
   before_validation :generate_token, on: :create
 
-  def self.authenticate(plaintext)
+  # The token, unless it has expired. OAuth access tokens are only found when oauth is true.
+  def self.authenticate(plaintext, oauth: false)
     return if plaintext.blank?
 
-    find_by(token_digest: digest(plaintext))&.tap(&:record_use)
+    tokens = oauth ? all : personal
+    tokens.where(expires_at: nil).or(tokens.where(expires_at: Time.current..)).find_by(token_digest: digest(plaintext))&.tap(&:record_use)
   end
 
   def self.digest(plaintext)
@@ -39,9 +46,9 @@ class ApiToken < ApplicationRecord
 
     # Locks the owner's row so two creates at once can't both squeeze in under the limit.
     def under_token_limit
-      return unless user
+      return unless user && oauth_grant_id.nil?
 
       User.where(id: user_id).lock.pick(:id)
-      errors.add(:base, "You have #{MAX_PER_USER} API tokens already. Revoke one you don't use first.") if user.api_tokens.count >= MAX_PER_USER
+      errors.add(:base, "You have #{MAX_PER_USER} API tokens already. Revoke one you don't use first.") if user.api_tokens.personal.count >= MAX_PER_USER
     end
 end

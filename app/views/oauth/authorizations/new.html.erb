@@ -1,0 +1,39 @@
+<% content_for :title, "Connect #{@authorization.client.name}" %>
+
+<h1>Connect <%= @authorization.client.name %>?</h1>
+
+<p>
+  <strong><%= @authorization.client.name %></strong> wants to read your meetings on Goldcrest. It will be able to search
+  them and read their notes, transcripts and action items. It can’t change or delete anything.
+</p>
+<p>
+  <% if @authorization.client.publisher %>
+    The app’s details come from <strong><%= @authorization.client.publisher %></strong>.
+  <% end %>
+  After you answer, you’ll go back to <strong><%= @authorization.destination %></strong>. Apps name themselves, so only
+  allow this if you just asked to connect it there.
+</p>
+<% if @authorization.loopback? %>
+  <p class="errors">
+    That’s a program on your own computer, and Goldcrest can’t check which one. Only allow this if you just started
+    connecting <%= @authorization.client.name %> on this computer.
+  </p>
+<% end %>
+
+<% if @full %>
+  <p class="errors">You have <%= OauthGrant::MAX_PER_USER %> connected apps already. Disconnect one you don’t use on the <%= link_to "API tokens", api_tokens_path %> page first.</p>
+<% else %>
+  <%# The answer goes to the app's site, so it can't go through Turbo. %>
+  <%= form_with url: oauth_authorization_path, method: :post, data: { turbo: false }, class: "inline-form" do |form| %>
+    <% @authorization.answer_fields.each do |field, value| %>
+      <%= hidden_field_tag field, value %>
+    <% end %>
+    <%= form.button "Allow", name: "decision", value: "allow" %>
+    <%= form.button "Deny", name: "decision", value: "deny", class: "link-button" %>
+  <% end %>
+<% end %>
+
+<p class="muted">
+  Signed in as <%= Current.user.email_address %>. You can disconnect the app at any time on the
+  <%= link_to "API tokens", api_tokens_path %> page.
+</p>

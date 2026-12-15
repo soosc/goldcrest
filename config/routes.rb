@@ -3,6 +3,7 @@ Rails.application.routes.draw do
   resource :setup, only: %i[ new create ]
   resources :passwords, param: :token
   resources :api_tokens, only: %i[ index create destroy ]
+  resources :connected_apps, only: :destroy
   resources :users, only: %i[ index create update destroy ] do
     resource :setup_link, only: :create, module: :users
     resource :oidc_identity, only: %i[ edit update ], module: :users
@@ -38,7 +39,18 @@ Rails.application.routes.draw do
     end
   end
 
-  post "mcp" => "mcp#create"
+  post "mcp" => "mcp#create", as: :mcp
+
+  # OAuth for MCP clients: discovery, registration, approval and tokens.
+  get ".well-known/oauth-protected-resource(/mcp)", to: "oauth/metadata#protected_resource", as: :oauth_protected_resource
+  get ".well-known/oauth-authorization-server", to: "oauth/metadata#authorization_server", as: :oauth_authorization_server
+  get "oauth/authorize", to: "oauth/authorizations#new", as: :oauth_authorization
+  post "oauth/authorize", to: "oauth/authorizations#create"
+  post "oauth/register", to: "oauth/clients#create", as: :oauth_registration
+  post "oauth/token", to: "oauth/tokens#create", as: :oauth_token
+  post "oauth/revoke", to: "oauth/revocations#create", as: :oauth_revocation
+  match "oauth/:endpoint", to: "oauth/metadata#preflight", via: :options, constraints: { endpoint: /register|token|revoke/ }
+  match ".well-known/*path", to: "oauth/metadata#preflight", via: :options
   match "mcp" => "mcp#unsupported", via: %i[ get delete ]
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.

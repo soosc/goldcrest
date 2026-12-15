@@ -1,6 +1,6 @@
 # The Model Context Protocol endpoint, so AI tools can read the user's meetings. It speaks MCP's streamable HTTP
 # transport without sessions or streams: each POST carries one JSON-RPC message and gets one JSON answer. Clients
-# authenticate with an API token as a Bearer token, like the JSON API.
+# authenticate with a Bearer token: an OAuth access token from approving the app, or an API token, like the JSON API.
 class McpController < ActionController::API
   include ActionController::HttpAuthentication::Token::ControllerMethods
 
@@ -34,11 +34,12 @@ class McpController < ActionController::API
 
   private
     def authenticate
-      Current.api_token = authenticate_with_http_token { |token, _options| ApiToken.authenticate(token) }
+      Current.api_token = authenticate_with_http_token { |token, _options| ApiToken.authenticate(token, oauth: true) }
       return if Current.api_token
 
-      headers["WWW-Authenticate"] = 'Bearer realm="Goldcrest"'
-      render_error nil, -32_001, "Send a valid API token as a Bearer token.", :unauthorized
+      # Points apps at the OAuth metadata, so they can have the person sign in and approve them (RFC 9728).
+      headers["WWW-Authenticate"] = %(Bearer realm="Goldcrest", resource_metadata="#{request.base_url}/.well-known/oauth-protected-resource/mcp")
+      render_error nil, -32_001, "Sign in to connect, or send a valid API token as a Bearer token.", :unauthorized
     end
 
     # MCP asks servers to check Origin, so a web page in someone's browser can't talk to the server through them.
