@@ -12,6 +12,7 @@ class Oauth::MetadataController < Oauth::ApiController
       authorization_endpoint: oauth_authorization_url,
       token_endpoint: oauth_token_url,
       registration_endpoint: oauth_registration_url,
+      client_id_metadata_document_supported: true,
       revocation_endpoint: oauth_revocation_url,
       response_types_supported: [ "code" ],
       grant_types_supported: Oauth::ClientsController::GRANT_TYPES,

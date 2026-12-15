@@ -9,14 +9,18 @@ class OauthAuthorizationRequest
   # resources is the addresses an app may ask to use its tokens at: the MCP server's.
   def initialize(fields, resources:)
     @fields = FIELDS.index_with { fields[it].to_s }
-    @client = OauthClient.find_by(client_id: @fields[:client_id]) if @fields[:client_id].present?
     @resources = resources
+    @client = OauthClient.identify(@fields[:client_id]) if @fields[:client_id].present?
+  rescue OauthClientMetadata::Error => error
+    @client_problem = error.message
   end
 
-  # Why the person can't be sent back to the app: there's no such app, or it asked to send them somewhere it didn't
-  # register. Then the page says so instead of redirecting anywhere.
+  # Why the person can't be sent back to the app: there's no such app, its details can't be read, or it asked to send
+  # them somewhere it didn't register. Then the page says so instead of redirecting anywhere.
   def unreturnable_reason
-    if client.nil?
+    if @client_problem
+      @client_problem
+    elsif client.nil?
       "This app isn’t registered with Goldcrest. Start connecting it again from the app."
     elsif redirect_uri.nil?
       "The app asked to send you somewhere it didn’t register. Start connecting it again from the app."
@@ -51,8 +55,20 @@ class OauthAuthorizationRequest
     uri.to_s
   end
 
+  # What the approval form carries back. It names the redirect address even if the app left it out, so the person goes
+  # where the page said, or nowhere if the app's addresses change before they answer.
+  def answer_fields
+    fields.merge(redirect_uri:)
+  end
+
   def destination
     client.redirect_destination(redirect_uri)
+  end
+
+  # Whether the answer goes to a program on the person's own computer. Any program there can listen for it, whatever
+  # app it says it is.
+  def loopback?
+    OauthClient.loopback?(redirect_uri)
   end
 
   private

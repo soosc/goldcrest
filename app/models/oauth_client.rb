@@ -1,11 +1,12 @@
-# An app that connects to the MCP server through OAuth, such as Claude or ChatGPT. Apps register themselves (dynamic
-# client registration, RFC 7591), so a client proves nothing about who made it: a person approves each one, on a page
-# that shows where it will send them.
+# An app that connects to the MCP server through OAuth, such as Claude or ChatGPT. Its client_id is either the address
+# of a metadata document it publishes, which is read again as it goes stale, or one it was given when it registered
+# itself (dynamic client registration, RFC 7591). Anyone can do either, so a person approves each app, on a page that
+# shows where it will send them.
 class OauthClient < ApplicationRecord
   NAME_LENGTH = 100
   MAX_REDIRECT_URIS = 10
   REDIRECT_URI_LENGTH = 2_000
-  # Registrations nobody approved within this long are deleted.
+  # Apps nobody approved within this long are deleted.
   UNUSED_LIFETIME = 1.day
   LOOPBACK_HOSTS = %w[ localhost 127.0.0.1 [::1] ].freeze
   # Schemes that run or read something in the browser instead of taking it to an app.
@@ -14,17 +15,32 @@ class OauthClient < ApplicationRecord
   has_many :grants, class_name: "OauthGrant", dependent: :destroy
   has_many :authorization_codes, class_name: "OauthAuthorizationCode", dependent: :delete_all
 
-  # Apps name themselves, so the name is cut to fit rather than refused.
-  normalizes :name, with: ->(name) { name.squish.truncate(NAME_LENGTH) }
+  # Apps name themselves, so the name is cut to fit rather than refused. Postgres can't store a null character.
+  normalizes :name, with: ->(name) { name.delete("\u0000").squish.truncate(NAME_LENGTH) }
 
   validates :name, presence: true, length: { maximum: NAME_LENGTH }
   validate :redirect_uris_are_safe
 
   before_validation :generate_client_id, on: :create
 
-  # Clears out registrations nobody approved. Called before each registration, so they can't pile up.
+  # The app asking to connect. One whose client_id is an address is read from there, unless it was read recently. Raises
+  # OauthClientMetadata::Error when it can't be. This can make a web request, so only signed-in people's requests may
+  # call it: endpoints apps call look up the client_id instead.
+  def self.identify(client_id)
+    return find_by(client_id:) unless client_id.start_with?("https://")
+
+    client = find_or_initialize_by(client_id:)
+    client.refresh_metadata unless client.metadata_expires_at&.future?
+    client
+  rescue ActiveRecord::RecordNotUnique
+    # Someone else connecting the same app saved it first.
+    find_by(client_id:)
+  end
+
+  # Clears out apps nobody approved. Called before each one is added, so they can't pile up. Reading an app's metadata
+  # again updates it, so one that's being approved now isn't cleared out.
   def self.prune_unused
-    stale = where(created_at: ...UNUSED_LIFETIME.ago).where.missing(:grants).limit(1_000).ids
+    stale = where(updated_at: ...UNUSED_LIFETIME.ago).where.missing(:grants).limit(1_000).ids
     # Unapproved apps have nothing anyone needs, so they go in two statements without loading them.
     OauthAuthorizationCode.where(oauth_client_id: stale).delete_all # rubocop:disable Rails/SkipsModelValidations
     where(id: stale).delete_all # rubocop:disable Rails/SkipsModelValidations
@@ -46,6 +62,19 @@ class OauthClient < ApplicationRecord
     end
   end
 
+  def refresh_metadata
+    metadata = OauthClientMetadata.fetch(client_id)
+    self.class.prune_unused if new_record?
+    update!(name: metadata.name, redirect_uris: metadata.redirect_uris, metadata_expires_at: metadata.expires_at)
+  rescue ActiveRecord::RecordInvalid
+    raise OauthClientMetadata::Error, "The app’s details at #{publisher} can’t be used: #{errors.full_messages.to_sentence}."
+  end
+
+  # The site that vouches for the app's details, for an app that publishes them. Nobody vouches for one that registered.
+  def publisher
+    URI.parse(client_id).host if client_id.start_with?("https://")
+  end
+
   # Whether this app registered the address. Apps on the person's own computer listen on whatever port is free, so
   # loopback addresses match on any port (RFC 8252).
   def redirect_uri?(value)
@@ -58,6 +87,10 @@ class OauthClient < ApplicationRecord
     uri.scheme.in?(%w[ http https ]) ? uri.host : "the #{uri.scheme} app"
   end
 
+  def self.loopback?(redirect_uri)
+    LOOPBACK_HOSTS.include?(URI.parse(redirect_uri).host)
+  end
+
   private
     def same_loopback_address?(registered, requested)
       registered, requested = URI.parse(registered), URI.parse(requested.to_s)
@@ -68,7 +101,7 @@ class OauthClient < ApplicationRecord
     end
 
     def generate_client_id
-      self.client_id = "goldcrest_client_#{SecureRandom.base58(24)}"
+      self.client_id ||= "goldcrest_client_#{SecureRandom.base58(24)}"
     end
 
     def redirect_uris_are_safe

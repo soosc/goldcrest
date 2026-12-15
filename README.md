@@ -244,7 +244,12 @@ Goldcrest is its own OAuth authorization server:
 
 - **Discovery.** Protected resource metadata at `/.well-known/oauth-protected-resource/mcp`, and authorization server
   metadata at `/.well-known/oauth-authorization-server`.
-- **Registration.** Tools register themselves through dynamic client registration at `/oauth/register`.
+- **Identifying the tool.** A tool can use the https address of a
+  [metadata document](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-00) it
+  publishes as its `client_id`. Goldcrest reads the document when someone opens the approval page, so the server needs
+  to reach public sites on port 443, directly rather than through a proxy. It won't connect to private addresses or
+  follow redirects. Tools without a document register themselves through dynamic client registration at
+  `/oauth/register`.
 - **Sign-in.** Authorization code with PKCE (S256) at `/oauth/authorize`.
 - **Tokens.** `/oauth/token` and `/oauth/revoke`. Access tokens last an hour, and refresh tokens turn over each time
   they're used and run out after 90 days unused.

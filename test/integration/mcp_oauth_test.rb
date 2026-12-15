@@ -62,6 +62,69 @@ class McpOauthTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
+  test "an app that publishes its details connects without registering" do
+    sign_in_as users(:one)
+    url = OauthTestHelper::METADATA_URL
+    verifier, challenge = pkce_pair
+    callback = "http://localhost:51234/callback"
+    request = { response_type: "code", client_id: url, redirect_uri: callback, code_challenge: challenge, code_challenge_method: "S256" }
+
+    get "/.well-known/oauth-authorization-server"
+    assert response.parsed_body["client_id_metadata_document_supported"]
+
+    with_client_metadata(client_metadata) do |requests|
+      get "/oauth/authorize", params: request
+      assert_select "h1", "Connect Claude Code?"
+      assert_select "strong", "claude.example"
+      assert_select "strong", "localhost"
+      assert_select ".errors", /program on your own computer/
+
+      post "/oauth/authorize", params: request.merge(decision: "allow")
+      post "/oauth/token", params: { grant_type: "authorization_code", code: answer["code"], client_id: url, redirect_uri: callback, code_verifier: verifier }
+      assert_response :success
+      assert_equal [ url ], requests
+    end
+    get api_tokens_path
+    assert_select "table.tokens td", text: /Claude Code\s+claude\.example/
+  end
+
+  test "only reads an app's details for someone who's signed in" do
+    with_client_metadata(client_metadata) do |requests|
+      get "/oauth/authorize", params: { client_id: OauthTestHelper::METADATA_URL }
+      assert_redirected_to new_session_path
+      post "/oauth/token", params: { grant_type: "refresh_token", refresh_token: "x", client_id: OauthTestHelper::METADATA_URL }
+      assert_equal "invalid_client", response.parsed_body["error"]
+      post "/oauth/revoke", params: { token: "x", client_id: OauthTestHelper::METADATA_URL }
+      assert_response :unauthorized
+      assert_empty requests
+    end
+  end
+
+  test "explains when an app's details can't be read, and sends the person nowhere" do
+    sign_in_as users(:one)
+    with_client_metadata(PublicFetch::Error.new("HTTP 404")) do
+      get "/oauth/authorize", params: { client_id: OauthTestHelper::METADATA_URL, redirect_uri: "https://evil.example/cb" }
+    end
+    assert_response :bad_request
+    assert_select "p", /couldn’t read the app’s details from claude\.example/
+    assert_select "a", "Back to your meetings"
+    assert_empty OauthClient.where(client_id: OauthTestHelper::METADATA_URL)
+  end
+
+  test "an answer goes where the page said, or nowhere if the app's address changed since" do
+    sign_in_as users(:one)
+    request = { response_type: "code", client_id: OauthTestHelper::METADATA_URL, code_challenge: pkce_pair.last, code_challenge_method: "S256" }
+    with_client_metadata(client_metadata(redirect_uris: [ "https://claude.example/old" ])) { get "/oauth/authorize", params: request }
+    form = css_select("form[action='/oauth/authorize'] input[type=hidden]").to_h { [ it["name"], it["value"] ] }
+    assert_equal "https://claude.example/old", form["redirect_uri"]
+
+    travel 10.minutes do
+      with_client_metadata(client_metadata(redirect_uris: [ "https://claude.example/new" ])) { post "/oauth/authorize", params: form.merge(decision: "allow") }
+    end
+    assert_response :bad_request
+    assert_empty OauthAuthorizationCode.all
+  end
+
   test "sends a refusal back to the app, and explains bad requests on the page" do
     sign_in_as users(:one)
     client = register_oauth_client
@@ -95,6 +158,16 @@ class McpOauthTest < ActionDispatch::IntegrationTest
     get "/oauth/authorize", params: { client_id: client.client_id, redirect_uri: "https://evil.example/cb" }
     assert_response :bad_request
     assert_select "p", /didn’t register/
+
+    # The answer is checked again, since the form carries the address back.
+    _, challenge = pkce_pair
+    %w[ allow deny ].each do |decision|
+      post "/oauth/authorize", params: { response_type: "code", client_id: client.client_id, redirect_uri: "https://evil.example/cb",
+        code_challenge: challenge, code_challenge_method: "S256", decision: }
+      assert_response :bad_request
+      assert_nil response.location
+    end
+    assert_empty OauthAuthorizationCode.all
 
     get "/oauth/authorize", params: { client_id: client.client_id }
     assert_response :bad_request, "an app with several addresses has to say which"

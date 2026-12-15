@@ -26,7 +26,10 @@
     <tbody>
       <% @connected_apps.each do |grant| %>
         <tr>
-          <td><%= grant.oauth_client.name %></td>
+          <td>
+            <%= grant.oauth_client.name %>
+            <% if grant.oauth_client.publisher %><span class="muted"><%= grant.oauth_client.publisher %></span><% end %>
+          </td>
           <td><%= l grant.created_at.to_date, format: :long %></td>
           <td><%= time_ago_in_words(grant.updated_at) %> ago</td>
           <td><%= button_to "Disconnect", connected_app_path(grant), method: :delete, class: "link-button danger", form: { data: { turbo_confirm: "Disconnect #{grant.oauth_client.name}?" } } %></td>
